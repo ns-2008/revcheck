@@ -1,98 +1,24 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RevIcon } from '@/components/revcheck/Icon';
+import { useRevCheck } from '@/context/RevCheckContext';
+import { RevCheckColors as C } from '@/data/revcheck';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+const services = [
+  ['Engine Sound', 'Listen for a fault', 'waveform', '/engine', C.lavender], ['Warning Light', 'Scan your dashboard', 'warning', '/warning', C.peach], ["Won't Start", 'Find the cause', 'bolt', '/triage', C.amber], ['Live Map', 'Mechanics near you', 'map', '/map', C.lavender], ['Battery Jump', 'Get a quick boost', 'battery', '/battery', C.peach], ['Flat / Towing', 'Roadside assistance', 'car', '/towing', C.amber], ['Pre-Book', 'Schedule a visit', 'calendar', '/booking', C.lavender], ['Price Guide', 'Know typical costs', 'rupee', '/prices', C.peach],
+] as const;
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+export default function Home() {
+  const insets = useSafeAreaInsets();
+  const { vehicleType, setVehicleType } = useRevCheck();
+  return <ScrollView style={s.page} contentContainerStyle={[s.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 24 }]}>
+    <View style={s.top}><View style={s.location}><RevIcon ios="location.fill" android="place" size={15} color={C.violet}/><Text style={s.locationText}>Indiranagar, Bengaluru</Text><Text style={s.chev}>⌄</Text></View><View style={s.toggle}>{(['car','bike'] as const).map(v=><Pressable key={v} onPress={()=>setVehicleType(v)} style={[s.toggleItem, vehicleType===v&&s.toggleActive]}><Text style={[s.toggleText,vehicleType===v&&s.toggleTextActive]}>{v==='car'?'Car':'Bike'}</Text></Pressable>)}</View></View>
+    <View style={s.intro}><Text style={s.eyebrow}>REVCHECK • ROAD CARE</Text><Text style={s.title}>A little help for{ '\n' }your ride.</Text><Text style={s.body}>Tell us what’s happening and we’ll take it one step at a time.</Text></View>
+    <Pressable onPress={()=>router.push('/engine')} style={s.search}><RevIcon ios="magnifyingglass" android="search" size={19} color={C.violet}/><Text style={s.searchText}>What’s wrong with your vehicle?</Text><View style={s.arrow}><Text style={s.arrowText}>›</Text></View></Pressable>
+    <View style={s.section}><Text style={s.sectionTitle}>How can we help?</Text><Text style={s.hint}>8 services</Text></View>
+    <View style={s.grid}>{services.map(([title,sub,icon,route,color])=><Pressable key={route} onPress={()=>router.push(route)} style={({pressed})=>[s.tile,{backgroundColor:color},pressed&&s.pressed]}><View style={s.icon}><RevIcon ios={icon as never} android={icon as never} size={20} color={C.violet} fallbackGlyph="•"/></View><Text style={s.tileTitle}>{title}</Text><Text style={s.tileSub}>{sub}</Text></Pressable>)}</View>
+    <View style={s.footer}><Text style={s.tileTitle}>Need a hand right now?</Text><Text style={s.body}>Nearby mechanics can come to your pin, with live arrival updates.</Text><Pressable onPress={()=>router.push('/map')}><Text style={s.footerLink}>Find nearby help　›</Text></Pressable></View>
+  </ScrollView>;
 }
-
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:C.bg},content:{paddingHorizontal:20,gap:19},top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},location:{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:C.cardWhite,borderRadius:999,paddingVertical:10,paddingHorizontal:12,borderWidth:1,borderColor:C.border},locationText:{color:C.textPrimary,fontSize:12,fontWeight:'700'},chev:{color:C.violet,fontWeight:'900'},toggle:{flexDirection:'row',backgroundColor:C.cardWhite,padding:3,borderRadius:999,borderWidth:1,borderColor:C.border},toggleItem:{paddingHorizontal:10,paddingVertical:7,borderRadius:999},toggleActive:{backgroundColor:C.violet},toggleText:{color:C.textSecondary,fontSize:12,fontWeight:'700'},toggleTextActive:{color:C.white},intro:{gap:6,marginTop:3},eyebrow:{color:C.coral,fontWeight:'900',fontSize:10,letterSpacing:1.2},title:{color:C.textPrimary,fontSize:31,fontWeight:'900',lineHeight:36},body:{color:C.textSecondary,fontSize:13,lineHeight:20},search:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:C.cardWhite,borderRadius:18,borderWidth:1,borderColor:C.border,padding:15,minHeight:58},searchText:{color:C.textSecondary,fontSize:14,fontWeight:'600',flex:1},arrow:{width:29,height:29,borderRadius:15,backgroundColor:C.coral,alignItems:'center',justifyContent:'center'},arrowText:{color:C.white,fontSize:22,lineHeight:25,fontWeight:'700'},section:{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline',marginBottom:-10},sectionTitle:{color:C.textPrimary,fontSize:18,fontWeight:'900'},hint:{color:C.textMuted,fontSize:12,fontWeight:'700'},grid:{flexDirection:'row',flexWrap:'wrap',gap:10},tile:{width:'48%',flexGrow:1,minHeight:122,borderRadius:19,padding:13,justifyContent:'flex-end'},icon:{position:'absolute',top:13,left:13,width:37,height:37,borderRadius:13,backgroundColor:'rgba(255,255,255,0.75)',alignItems:'center',justifyContent:'center'},tileTitle:{color:C.textPrimary,fontSize:14,fontWeight:'900',marginTop:9},tileSub:{color:C.textSecondary,fontSize:11,marginTop:3},footer:{backgroundColor:C.cardWhite,borderRadius:18,borderWidth:1,borderColor:C.border,padding:16,gap:6},footerLink:{color:C.violet,fontSize:13,fontWeight:'900',marginTop:4},pressed:{opacity:0.78}});
