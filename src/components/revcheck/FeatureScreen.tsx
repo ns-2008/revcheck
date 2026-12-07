@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +14,9 @@ import { RevCheckColors as C, type SheetMode } from '@/data/revcheck';
 type Feature = 'engine'|'warning'|'triage'|'map'|'battery'|'towing'|'booking'|'prices'|'result';
 const titles: Record<Feature,string>={engine:'Engine Sound',warning:'Warning Light',triage:"Won't Start",map:'Nearby Mechanics',battery:'Battery Jump',towing:'Flat / Towing',booking:'Pre-Book a Visit',prices:'Repair Price Guide',result:'Your diagnosis'};
 export function FeatureScreen({feature}:{feature:Feature}) {
+ return <><StatusBar style="light"/><FeatureScreenContent feature={feature}/></>;
+}
+function FeatureScreenContent({feature}:{feature:Feature}) {
  const insets=useSafeAreaInsets(); const c=useRevCheck(); const [,setMode]=useState<SheetMode>(feature==='map'||feature==='towing'?'dispatch':feature==='triage'||feature==='battery'?'triage':'scan'); const {isDispatched,requestDispatch}=c;
  useEffect(()=>{if((feature==='map'||feature==='towing')&&!isDispatched)requestDispatch();},[feature,isDispatched,requestDispatch]);
  const goBack=()=>router.back();

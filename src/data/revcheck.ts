@@ -24,6 +24,8 @@ export interface Mechanic {
 export interface DiagnosticResult {
   id: string;
   source: 'acoustic' | 'vision' | 'triage';
+  /** True when the result came from a demo preset rather than the user's own input. */
+  simulated?: boolean;
   badgeText: string;
   isCritical: boolean;
   detectedFault: string;
@@ -36,35 +38,41 @@ export interface DiagnosticResult {
   explanation: string;
 }
 
+/**
+ * Legacy colour names used by the original feature components (BottomSheet,
+ * MechanicMap, triage, warning light). Mapped onto the current dark
+ * automotive palette in src/theme/tokens.ts so those screens match the rest
+ * of the app. New code should import `palette` from '@/theme/tokens'.
+ */
 export const RevCheckColors = {
-  bg: '#FAF7F2',
-  surface: '#FAF7F2',
-  cardWhite: '#FFFFFF',
-  lavender: '#E8E0F8',
-  lavenderBorder: '#D2C4F4',
-  peach: '#FDE8DC',
-  peachBorder: '#F7C9B0',
-  coral: '#F25C3B',
-  coralDark: '#D94423',
-  coralSoft: 'rgba(242, 92, 59, 0.14)',
-  violet: '#4B3F9E',
-  violetDeep: '#352B7A',
-  violetSoft: 'rgba(75, 63, 158, 0.12)',
-  amber: '#FDF0D5',
-  amberBorder: '#F4D493',
-  amberText: '#8A4F09',
-  amberAccent: '#D97706',
-  viewfinder: '#E8E0F8',
-  viewfinderElevated: '#FFFFFF',
-  viewfinderBorder: '#D2C4F4',
-  textPrimary: '#1A1726',
-  textSecondary: '#5A5470',
-  textMuted: '#88829E',
-  border: '#EAE2D6',
-  emerald: '#0F9D68',
-  emeraldSoft: 'rgba(15, 157, 104, 0.13)',
+  bg: '#08090B',
+  surface: '#0F1114',
+  cardWhite: '#14171B',
+  lavender: '#1C2026',
+  lavenderBorder: 'rgba(255, 255, 255, 0.12)',
+  peach: '#1C2026',
+  peachBorder: 'rgba(255, 255, 255, 0.12)',
+  coral: '#5B7393', // primary action (steel)
+  coralDark: '#8DA2BF',
+  coralSoft: 'rgba(141, 162, 191, 0.14)',
+  violet: '#5B7393',
+  violetDeep: '#3E5674',
+  violetSoft: 'rgba(141, 162, 191, 0.14)',
+  amber: '#1C2026',
+  amberBorder: 'rgba(227, 169, 59, 0.35)',
+  amberText: '#E3A93B',
+  amberAccent: '#E3A93B',
+  viewfinder: '#14171B',
+  viewfinderElevated: '#1C2026',
+  viewfinderBorder: 'rgba(255, 255, 255, 0.12)',
+  textPrimary: '#F3F4F6',
+  textSecondary: 'rgba(243, 244, 246, 0.64)',
+  textMuted: 'rgba(243, 244, 246, 0.40)',
+  border: 'rgba(255, 255, 255, 0.08)',
+  emerald: '#6FBF8E',
+  emeraldSoft: 'rgba(111, 191, 142, 0.14)',
   white: '#FFFFFF',
-  black: '#12101B',
+  black: '#000000',
 } as const;
 
 export const DEFAULT_USER_PIN: LatLng = {
@@ -524,41 +532,18 @@ export function buildTriageDiagnostic(selections: Record<string, string>): Diagn
   };
 }
 
+/** Dark map style matching the app palette (name kept for existing imports). */
 export const LIGHT_MAP_STYLE: MapStyleElement[] = [
-  { elementType: 'geometry', stylers: [{ color: '#f3efe6' }] },
+  { elementType: 'geometry', stylers: [{ color: '#101317' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#645f75' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#faf7f2' }] },
-  {
-    featureType: 'poi.park',
-    elementType: 'geometry',
-    stylers: [{ color: '#e2efe7' }],
-  },
-  {
-    featureType: 'road',
-    elementType: 'geometry.fill',
-    stylers: [{ color: '#ffffff' }],
-  },
-  {
-    featureType: 'road',
-    elementType: 'geometry.stroke',
-    stylers: [{ color: '#e6dfd3' }],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'geometry.fill',
-    stylers: [{ color: '#fde8dc' }],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'geometry.stroke',
-    stylers: [{ color: '#f3c6ae' }],
-  },
-  {
-    featureType: 'water',
-    elementType: 'geometry',
-    stylers: [{ color: '#d7e7f5' }],
-  },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#8b9099' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#08090b' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#121a16' }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#1e2228' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#14171b' }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#2a3038' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#14171b' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0b1520' }] },
 ];
 
 /**

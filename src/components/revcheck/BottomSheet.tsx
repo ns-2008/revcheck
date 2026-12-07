@@ -271,7 +271,7 @@ export function BottomSheet({
     }
     setMicStatusMessage(null);
     setElapsedSeconds(RECORDING_DURATION_SECONDS);
-    applyDiagnosticResult(scenario);
+    applyDiagnosticResult({ ...scenario, simulated: true });
   };
 
   const panGesture = useMemo(
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderColor: RevCheckColors.border,
-    shadowColor: '#1A1726',
+    shadowColor: '#000000',
     shadowOpacity: 0.16,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: -6 },
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 999,
-    backgroundColor: '#D6CEC0',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   modeHeader: {
     flexDirection: 'row',
@@ -1087,7 +1087,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 13,
     gap: 11,
-    shadowColor: '#1A1726',
+    shadowColor: '#000000',
     shadowOpacity: 0.06,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
@@ -1234,7 +1234,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
     gap: 11,
-    shadowColor: '#1A1726',
+    shadowColor: '#000000',
     shadowOpacity: 0.06,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },

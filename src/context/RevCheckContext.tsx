@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LatLng } from 'react-native-maps';
 
@@ -16,9 +17,21 @@ export interface ActivityEntry {
   title: string;
   subtitle: string;
   estimate: string;
-  timestamp: string;
+  /** ISO time the user did this. */
+  createdAt: string;
   status: string;
+  /** For scans/triage: whether the result was flagged critical. */
+  critical?: boolean;
 }
+
+/** A diagnosis the user actually ran, kept for history and the Diagnose overview. */
+export interface DiagnosticRecord {
+  id: string;
+  createdAt: string;
+  result: DiagnosticResult;
+}
+
+const HISTORY_KEY = 'revcheck.history.v1';
 
 interface RevCheckContextValue {
   vehicleType: VehicleType;
@@ -40,22 +53,15 @@ interface RevCheckContextValue {
   cancelDispatch: () => void;
   toggleCompleteDispatch: () => void;
   activityLog: ActivityEntry[];
+  diagnosticHistory: DiagnosticRecord[];
+  clearHistory: () => void;
   addBookingActivity: (title: string, subtitle: string, estimate: string) => void;
 }
 
 const RevCheckContext = createContext<RevCheckContextValue | null>(null);
 
-const INITIAL_ACTIVITY: ActivityEntry[] = [
-  {
-    id: 'act-init-1',
-    kind: 'scan',
-    title: 'Baseline Idle Check • Indiranagar',
-    subtitle: 'Quiet / Normal Idle • 96% Confidence',
-    estimate: '₹0',
-    timestamp: 'Earlier today',
-    status: 'Healthy',
-  },
-];
+// Starts empty: history only contains things the user actually did.
+const INITIAL_ACTIVITY: ActivityEntry[] = [];
 
 export function RevCheckProvider({ children }: { children: ReactNode }) {
   const [vehicleType, setVehicleType] = useState<VehicleType>('car');
@@ -70,6 +76,29 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
     MECHANICS[0].etaMinutes * 60,
   );
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>(INITIAL_ACTIVITY);
+  const [diagnosticHistory, setDiagnosticHistory] = useState<DiagnosticRecord[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Load saved history once, then save whenever it changes.
+  useEffect(() => {
+    void AsyncStorage.getItem(HISTORY_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as { activity?: ActivityEntry[]; diagnostics?: DiagnosticRecord[] };
+        if (Array.isArray(saved.activity)) setActivityLog(saved.activity.filter((a) => typeof a.createdAt === 'string'));
+        if (Array.isArray(saved.diagnostics)) setDiagnosticHistory(saved.diagnostics);
+      })
+      .catch(() => {})
+      .finally(() => setHistoryLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+    void AsyncStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify({ activity: activityLog.slice(0, 200), diagnostics: diagnosticHistory.slice(0, 100) }),
+    ).catch(() => {});
+  }, [activityLog, diagnosticHistory, historyLoaded]);
 
   const selectedMechanic = useMemo(
     () => MECHANICS.find((m) => m.id === selectedMechanicId) ?? MECHANICS[0],
@@ -121,6 +150,8 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
   const recordDiagnostic = useCallback((result: DiagnosticResult) => {
     setDiagnostic(result);
     setSelectedMechanicId(result.recommendedMechanicId);
+    const now = new Date().toISOString();
+    setDiagnosticHistory((prev) => [{ id: `diag-${Date.now()}`, createdAt: now, result }, ...prev]);
     setActivityLog((prev) => [
       {
         id: `act-${Date.now()}`,
@@ -128,8 +159,11 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
         title: result.detectedFault,
         subtitle: result.frequencySignature,
         estimate: result.repairEstimate,
-        timestamp: 'Just now',
-        status: result.isCritical ? 'Detected' : 'Normal',
+        createdAt: now,
+        status:
+          (result.isCritical ? 'Attention needed' : 'Recorded') +
+          (result.simulated || result.source === 'vision' ? ' (demo)' : ''),
+        critical: result.isCritical,
       },
       ...prev,
     ]);
@@ -156,8 +190,8 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
           title: labelOverride ?? `${mech.name} Dispatched • ${mech.specialty}`,
           subtitle: `${mech.vehicleRig} (${mech.plateNumber}) • ${mech.etaMinutes} mins away`,
           estimate: diagnostic?.repairEstimate ?? '₹850 – ₹1,400',
-          timestamp: 'Active now',
-          status: 'En Route',
+          createdAt: new Date().toISOString(),
+          status: 'Requested (demo)',
         },
         ...prev,
       ]);
@@ -187,15 +221,23 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
         title,
         subtitle,
         estimate,
-        timestamp: 'Scheduled',
-        status: 'Confirmed',
+        createdAt: new Date().toISOString(),
+        status: 'Saved (demo)',
       },
       ...prev,
     ]);
   }, []);
 
+  const clearHistory = useCallback(() => {
+    setActivityLog([]);
+    setDiagnosticHistory([]);
+    setDiagnostic(null);
+  }, []);
+
   const value = useMemo<RevCheckContextValue>(
     () => ({
+      diagnosticHistory,
+      clearHistory,
       vehicleType,
       setVehicleType,
       mechanics: MECHANICS,
@@ -218,6 +260,8 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
       addBookingActivity,
     }),
     [
+      diagnosticHistory,
+      clearHistory,
       activityLog,
       addBookingActivity,
       cancelDispatch,

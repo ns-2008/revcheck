@@ -60,7 +60,7 @@ function WaveformBar({ index, isRecording, normalizedLevel, tick }: WaveformBarP
           backgroundColor: isRecording
             ? isPeakBand
               ? RevCheckColors.coral
-              : '#A598F5'
+              : '#8DA2BF'
             : RevCheckColors.viewfinderBorder,
         },
       ]}
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#7A739C',
+    backgroundColor: '#3A4250',
   },
   dotActive: {
     backgroundColor: RevCheckColors.coral,
