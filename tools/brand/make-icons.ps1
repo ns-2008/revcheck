@@ -33,7 +33,14 @@ function New-Icon([string]$name, [int]$size, [double]$scale, [bool]$opaque, [Sys
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   if ($opaque) { $g.Clear([System.Drawing.Color]::Black) } else { $g.Clear([System.Drawing.Color]::Transparent) }
   Draw-Mark $g ([single]($size / 2)) ([single]($size / 2)) ([single]($size * $scale / 2)) $fg
-  $bmp.Save((Join-Path $out $name), [System.Drawing.Imaging.ImageFormat]::Png)
+  if ($opaque) {
+    # iOS rejects app icons that have an alpha channel, so save opaque icons as 24-bit RGB.
+    $rgb = $bmp.Clone((New-Object System.Drawing.Rectangle(0, 0, $size, $size)), [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $rgb.Save((Join-Path $out $name), [System.Drawing.Imaging.ImageFormat]::Png)
+    $rgb.Dispose()
+  } else {
+    $bmp.Save((Join-Path $out $name), [System.Drawing.Imaging.ImageFormat]::Png)
+  }
   $g.Dispose(); $bmp.Dispose()
 }
 
