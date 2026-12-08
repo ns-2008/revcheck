@@ -22,6 +22,37 @@ export function isModelInstalled() {
   return false;
 }
 
-export async function classifyPhoto(): Promise<Classification> {
+export interface PhotoInfo {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+export function reticleCropFraction(
+  photo: { width: number; height: number },
+  viewport: { width: number; height: number },
+  reticle: number,
+) {
+  if (!viewport.width || !viewport.height || !photo.width || !photo.height) return 0.6;
+  const scale = Math.max(viewport.width / photo.width, viewport.height / photo.height);
+  return Math.min(1, Math.max(0.05, reticle / scale / Math.min(photo.width, photo.height)));
+}
+
+export interface PreparedPhoto {
+  rgb: Uint8Array;
+  prepareMs: number;
+}
+
+export async function preparePhoto(): Promise<PreparedPhoto> {
+  throw new Error('Warning-light recognition runs on the phone app only.');
+}
+
+export interface ClassifyResult {
+  classification: Classification;
+  prepareMs: number;
+  inferenceMs: number;
+}
+
+export async function classifyPhoto(): Promise<ClassifyResult> {
   throw new Error('Warning-light recognition runs on the phone app only.');
 }

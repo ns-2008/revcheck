@@ -8,7 +8,7 @@ import { MIN_CONFIDENCE, WARNING_LIGHT_CLASSES } from '@/lib/warningLights/class
 // The classifier imports native modules lazily; mock the image/JPEG libs so the pure parts load in Jest.
 jest.mock('expo-image-manipulator', () => ({ ImageManipulator: {}, SaveFormat: { JPEG: 'jpeg' } }));
 // eslint-disable-next-line import/first
-import { interpretOutput, toProbabilities } from '@/lib/warningLights/classifier';
+import { interpretOutput, reticleCropFraction, toProbabilities } from '@/lib/warningLights/classifier';
 
 function probs(map: Record<string, number>) {
   const arr = new Float32Array(WARNING_LIGHT_CLASSES.length);
@@ -94,5 +94,20 @@ describe('result labelling', () => {
     expect(resultSource(r)).toBe('measured');
     expect(resultSeverity(r)).toBe('info');
     expect(resultSeverityLabel(r)).toBe('Measurement');
+  });
+});
+
+describe('reticle crop', () => {
+  it('maps the on-screen reticle to the photo when the preview is cropped (cover)', () => {
+    // 3024x4032 portrait photo in a 360x480 viewport: scale = 360/3024, reticle 220pt -> 1848px
+    const f = reticleCropFraction({ width: 3024, height: 4032 }, { width: 360, height: 480 }, 220);
+    expect(f * 3024).toBeCloseTo(1848, 0);
+  });
+  it('accounts for the hidden edges of a wide viewport', () => {
+    const f = reticleCropFraction({ width: 3024, height: 4032 }, { width: 360, height: 300 }, 220);
+    expect(f * 3024).toBeCloseTo(1848, 0); // width still governs the scale
+  });
+  it('falls back before layout is known', () => {
+    expect(reticleCropFraction({ width: 100, height: 100 }, { width: 0, height: 0 }, 220)).toBe(0.6);
   });
 });

@@ -30,6 +30,9 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | 8 | Engine sound: Save to report → appears in Diagnose and Activity as Measured | | ⬜ |
 | 9 | Warning light: camera permission flow, preview, flash toggle | | ⬜ |
 | 10 | Warning light: screen says "Needs the RevCheck development build" in Expo Go | Expected: TFLite is not in Expo Go | ⬜ |
+| 10a | Warning light: "Test camera capture" shows "Camera check passed" with photo size, capture ms and prepare ms | Exercises real capture + crop/resize/JPEG decode on iOS without a model. Record the timings here | ⬜ |
+| 10b | Warning light: deny camera, then the screen offers "Open settings"; allow in Settings and return | | ⬜ |
+| 10c | Warning light: leave and reopen the scanner 5 times; no freeze or black preview | | ⬜ |
 | 11 | Map (react-native-maps on iOS = Apple Maps) renders, pins, dispatch panel labelled simulated | | ⬜ |
 | 12 | Every tab and pushed screen: safe areas, text sizes, no clipped text | | ⬜ |
 | 13 | Persistence: history, profile and vehicle survive an app restart | | ⬜ |
@@ -48,9 +51,10 @@ a trained model, or real-world testing. Update the Status column as items are ch
 
 | # | Check | Notes | Status |
 |---|---|---|---|
+| A0 | **All Android tests are pending: no Android device available yet (as of 2026-12-08)** | iOS is tested first | ⏸ |
 | A1 | Original camera crash is gone | Fixes: expo-camera plugin, no fullscreen Modal, capture only after `onCameraReady`, mount errors surfaced. If it still crashes, capture `adb logcat` | ⬜ |
 | A2 | `react-native-fast-tflite` loads under the New Architecture | Directory metadata says "untested on New Architecture" | ⬜ |
-| A3 | Photo → crop → decode → inference runs and is fast enough (<1 s) | Centre crop assumes the photo matches the preview framing | ⬜ |
+| A3 | Photo → crop → decode → inference runs and is fast enough (<1 s) | Crop now maps the on-screen reticle to photo pixels (cover scaling); confirm on Android camera aspect ratios | ⬜ |
 | A4 | Engine sound on Android microphones (sample rate actually delivered, low-frequency response) | | ⬜ |
 | A5 | 3D engine performance and shadows on mid-range Android GPUs | | ⬜ |
 | A6 | Adaptive icon, themed (monochrome) icon, black splash | | ⬜ |

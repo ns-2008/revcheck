@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import jpeg from 'jpeg-js';
+import { TurboModuleRegistry } from 'react-native';
 import type { TfliteModel } from 'react-native-fast-tflite';
 
 import { MIN_CONFIDENCE, WARNING_LIGHT_CLASSES, type WarningLightClass } from './classes';
@@ -28,6 +29,12 @@ let tflite: FastTflite | null | undefined;
  */
 function getTflite(): FastTflite | null {
   if (tflite !== undefined) return tflite;
+  // Check for the native module first: requiring the library without it (Expo Go)
+  // throws inside module init, which the dev error overlay reports even when caught.
+  if (!TurboModuleRegistry.get('NitroModules')) {
+    tflite = null;
+    return tflite;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     tflite = require('react-native-fast-tflite') as FastTflite;
@@ -119,21 +126,60 @@ export function toProbabilities(raw: Float32Array) {
   return exps.map((e) => e / total);
 }
 
-/** Classify a captured photo. Runs fully on the device. */
-export async function classifyPhoto(
-  photo: { uri: string; width: number; height: number },
-  cropFraction = 0.6,
-): Promise<Classification> {
-  const model = await getModel();
+export interface PhotoInfo {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Fraction of the photo's short side that the on-screen reticle covers.
+ * The preview fills the viewport ("cover"), so part of the photo is off-screen.
+ * Pure, so it is unit-tested.
+ */
+export function reticleCropFraction(
+  photo: { width: number; height: number },
+  viewport: { width: number; height: number },
+  reticle: number,
+) {
+  if (!viewport.width || !viewport.height || !photo.width || !photo.height) return 0.6;
+  const scale = Math.max(viewport.width / photo.width, viewport.height / photo.height);
+  const side = reticle / scale;
+  return Math.min(1, Math.max(0.05, side / Math.min(photo.width, photo.height)));
+}
+
+export interface PreparedPhoto {
+  rgb: Uint8Array;
+  prepareMs: number;
+}
+
+/** Crop and resize a captured photo into model input. Works without the model, so the camera path can be tested in Expo Go. */
+export async function preparePhoto(photo: PhotoInfo, cropFraction = 0.6): Promise<PreparedPhoto> {
+  const t0 = Date.now();
   const rgb = await photoToRgb(photo.uri, photo.width, photo.height, cropFraction);
+  return { rgb, prepareMs: Date.now() - t0 };
+}
+
+export interface ClassifyResult {
+  classification: Classification;
+  prepareMs: number;
+  inferenceMs: number;
+}
+
+/** Classify a captured photo. Runs fully on the device. */
+export async function classifyPhoto(photo: PhotoInfo, cropFraction = 0.6): Promise<ClassifyResult> {
+  const model = await getModel();
+  const { rgb, prepareMs } = await preparePhoto(photo, cropFraction);
 
   const inputType = model.inputs[0]?.dataType;
   // The notebook bakes normalisation into the model, so it takes raw 0–255 values.
   const input = inputType === 'uint8' ? rgb : Float32Array.from(rgb);
+  const t0 = Date.now();
   const [output] = await model.run([input.buffer as ArrayBuffer]);
+  const inferenceMs = Date.now() - t0;
   if (!output) throw new Error('The model returned no output.');
 
-  return interpretOutput(output, model.outputs[0]?.dataType);
+  return { classification: interpretOutput(output, model.outputs[0]?.dataType), prepareMs, inferenceMs };
 }
 
 /** Turn the model's raw output into a decision. Pure, so it is unit-tested. */

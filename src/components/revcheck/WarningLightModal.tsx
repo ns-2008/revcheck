@@ -7,7 +7,14 @@ import { RevIcon } from '@/components/revcheck/Icon';
 import { AppText, Button, SourceBadge } from '@/components/ui';
 import { WARNING_LIGHT_PRESETS, type DiagnosticResult } from '@/data/revcheck';
 import type { WarningLightClass } from '@/lib/warningLights/classes';
-import { classifyPhoto, recognitionAvailability, type Availability, type Classification } from '@/lib/warningLights/classifier';
+import {
+  classifyPhoto,
+  preparePhoto,
+  recognitionAvailability,
+  reticleCropFraction,
+  type Availability,
+  type Classification,
+} from '@/lib/warningLights/classifier';
 import { palette, spacing } from '@/theme/tokens';
 
 interface WarningLightModalProps {
@@ -19,6 +26,11 @@ interface WarningLightModalProps {
 
 const RETICLE = 220;
 
+type Outcome =
+  | Classification
+  | { status: 'error'; message: string }
+  | { status: 'camera-check'; width: number; height: number; captureMs: number; prepareMs: number };
+
 /** Build a report entry from a model prediction. Identifies the symbol only, never the underlying fault. */
 function toDiagnostic(cls: WarningLightClass, probability: number): DiagnosticResult {
   const pct = Math.round(probability * 100);
@@ -28,7 +40,7 @@ function toDiagnostic(cls: WarningLightClass, probability: number): DiagnosticRe
     simulated: false,
     badgeText: cls.level === 'stop' ? 'STOP SAFELY' : cls.level === 'caution' ? 'CHECK SOON' : 'INFORMATION',
     isCritical: cls.level === 'stop',
-    detectedFault: `${cls.name} — ${pct}% match`,
+    detectedFault: `${cls.name} â€” ${pct}% match`,
     frequencySignature: 'Recognised on this phone from your photo',
     repairEstimate: 'Depends on the cause; needs inspection',
     severity:
@@ -51,7 +63,8 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
   const [flash, setFlash] = useState<FlashMode>('off');
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Classification | { status: 'error'; message: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const isWeb = Platform.OS === 'web';
   const availability = recognitionAvailability();
 
@@ -60,18 +73,27 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
     setBusy(true);
     setOutcome(null);
     try {
+      const t0 = Date.now();
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.8,
         shutterSound: false,
       });
+      const captureMs = Date.now() - t0;
       if (!photo) throw new Error('No photo was captured.');
-      const result = await classifyPhoto(photo);
-      if (result.status === 'recognised') {
-        onDiagnosticDetected(toDiagnostic(result.top.cls, result.top.probability));
+      const crop = reticleCropFraction(photo, viewport, RETICLE);
+      if (availability !== 'ready') {
+        // No model in this build: still exercise capture and preprocessing, and say so.
+        const { prepareMs } = await preparePhoto(photo, crop);
+        setOutcome({ status: 'camera-check', width: photo.width, height: photo.height, captureMs, prepareMs });
+        return;
+      }
+      const { classification } = await classifyPhoto(photo, crop);
+      if (classification.status === 'recognised') {
+        onDiagnosticDetected(toDiagnostic(classification.top.cls, classification.top.probability));
         onClose();
         return;
       }
-      setOutcome(result);
+      setOutcome(classification);
     } catch (e) {
       setOutcome({
         status: 'error',
@@ -124,7 +146,9 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
         </Pressable>
       </View>
 
-      <View style={styles.viewport}>
+      <View
+        style={styles.viewport}
+        onLayout={(e) => setViewport({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         {permission?.granted ? (
           <CameraView
             ref={cameraRef}
@@ -165,7 +189,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
               {busy ? <ActivityIndicator color={palette.white} /> : null}
             </View>
             <AppText variant="caption" color={palette.white} style={styles.hint}>
-              {busy ? 'Identifying symbol…' : 'Fill the frame with one lit symbol'}
+              {busy ? 'Identifying symbolâ€¦' : 'Fill the frame with one lit symbol'}
             </AppText>
           </View>
         ) : null}
@@ -175,9 +199,9 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
         <Status availability={availability} isWeb={isWeb} outcome={outcome} />
 
         <Button
-          label={busy ? 'Identifying…' : 'Capture & identify'}
+          label={busy ? 'Workingâ€¦' : availability === 'ready' ? 'Capture & identify' : 'Test camera capture'}
           onPress={() => void capture()}
-          disabled={busy || !ready || availability !== 'ready'}
+          disabled={busy || !ready || isWeb}
           fullWidth
         />
 
@@ -214,16 +238,19 @@ function Status({
 }: {
   availability: Availability;
   isWeb: boolean;
-  outcome: Classification | { status: 'error'; message: string } | null;
+  outcome: Outcome | null;
 }) {
   let title: string;
   let body: string;
-  if (isWeb) {
+  if (outcome?.status === 'camera-check') {
+    title = 'Camera check passed';
+    body = `Captured ${outcome.width}Ã—${outcome.height} in ${outcome.captureMs} ms and prepared it for the model in ${outcome.prepareMs} ms. No symbol was identified: this build has no recognition model.`;
+  } else if (isWeb) {
     title = 'Phone app only';
     body = 'Recognition runs on the device in the Android app. Demo samples work here.';
   } else if (availability === 'no-native-runtime') {
     title = 'Needs the RevCheck development build';
-    body = 'Expo Go does not include the on-device recognition engine. The camera preview and demo samples work here.';
+    body = 'Expo Go does not include the on-device recognition engine. You can test the camera capture here; demo samples are below.';
   } else if (availability === 'no-model') {
     title = 'Recognition model not installed';
     body = 'This build has no trained model yet, so RevCheck will not guess. Demo samples are available below.';
@@ -240,7 +267,7 @@ function Status({
     title = outcome.top.cls.name;
     body = outcome.top.cls.meaning;
   } else {
-    const names = outcome.alternatives.map((a) => `${a.cls.name} ${Math.round(a.probability * 100)}%`).join(' · ');
+    const names = outcome.alternatives.map((a) => `${a.cls.name} ${Math.round(a.probability * 100)}%`).join(' Â· ');
     title = 'Not sure';
     body = `Too uncertain to name a symbol. Closest: ${names}. Try again closer, without glare.`;
   }
