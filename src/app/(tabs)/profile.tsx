@@ -1,7 +1,6 @@
 import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { openBrowserAsync } from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -103,23 +102,12 @@ export default function Profile() {
       <SectionLabel>About</SectionLabel>
       <Rows>
         <Row first title="RevCheck" subtitle={`Version ${version}`} />
-        {MEDIA_CREDITS.map((c) => (
-          <Row
-            key={c.id}
-            title={`Photo: ${c.title}`}
-            subtitle={`${c.author} · ${c.licence} · ${c.changes}`}
-            onPress={() => void openBrowserAsync(c.sourceUrl)}
-            accessibilityHint="Opens the photo's source page"
-          />
-        ))}
-        {MEDIA_CREDITS.map((c) => (
-          <Row
-            key={`${c.id}-licence`}
-            title={`${c.licence} licence`}
-            subtitle={c.licenceUrl}
-            onPress={() => void openBrowserAsync(c.licenceUrl)}
-          />
-        ))}
+        <Row
+          title="Image credits & licences"
+          subtitle={`Photos by ${[...new Set(MEDIA_CREDITS.map((c) => c.author))].join(', ')}`}
+          onPress={() => router.push('/credits')}
+          accessibilityHint="Shows every photo's author, licence, changes and links"
+        />
       </Rows>
       <AppText variant="caption" tone="muted" style={styles.inset}>
         Ferrari and GTC4Lusso are trademarks of Ferrari S.p.A. RevCheck is not affiliated with or endorsed by Ferrari.
