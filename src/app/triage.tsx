@@ -1,2 +1,5 @@
-import { FeatureScreen } from '@/components/revcheck/FeatureScreen';
-export default function Screen(){return <FeatureScreen feature="triage"/>;}
+import { TriageScreen } from '@/components/revcheck/ServiceScreens';
+
+export default function Screen() {
+  return <TriageScreen />;
+}

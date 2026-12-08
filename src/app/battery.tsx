@@ -1,2 +1,5 @@
-import { FeatureScreen } from '@/components/revcheck/FeatureScreen';
-export default function Screen(){return <FeatureScreen feature="battery"/>;}
+import { BatteryScreen } from '@/components/revcheck/ServiceScreens';
+
+export default function Screen() {
+  return <BatteryScreen />;
+}

@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
-import { AppText, Badge, Button, Card, SourceBadge } from '@/components/ui';
+import { H, Row, Rows, SectionLabel, Stats } from '@/components/editorial';
+import { AppText, Badge, Button, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { palette, spacing } from '@/theme/tokens';
 
@@ -41,119 +42,86 @@ export default function MechanicProfile() {
       <SubScreenHeader title={m.name} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         <View style={styles.head}>
-          <View style={styles.avatar}>
-            <AppText variant="h1">{m.name.slice(0, 1)}</AppText>
+          <View style={styles.monogram}>
+            <AppText style={styles.monogramText}>{m.name.slice(0, 1).toUpperCase()}</AppText>
           </View>
-          <AppText variant="h1">{m.name}</AppText>
-          <AppText tone="secondary">
-            {m.specialty} · {m.area}
-          </AppText>
-          <View style={styles.badges}>
-            <Badge label="Unverified" />
-            <SourceBadge source="demo" />
+          <View style={styles.flex}>
+            <AppText style={styles.name}>{m.name.toUpperCase()}</AppText>
+            <AppText variant="caption" tone="secondary">
+              {m.specialty} · {m.area}
+            </AppText>
           </View>
         </View>
-
-        <View style={styles.stats}>
-          <Stat value={`★ ${m.rating}`} label="Rating" />
-          <Stat value={`${m.jobsCompleted}`} label="Jobs" />
-          <Stat value={`${m.distanceKm} km`} label="Distance" />
-          <Stat value={`${m.etaMinutes} min`} label="ETA" />
-        </View>
-
-        <Card>
-          <AppText variant="overline" tone="secondary">
-            VEHICLE
-          </AppText>
-          <AppText variant="bodyStrong" style={styles.mt}>
-            {m.vehicleRig}
-          </AppText>
+        <View style={[styles.badges, styles.inset]}>
+          <Badge label="Unverified" />
+          <SourceBadge source="demo" />
           <AppText variant="caption" tone="muted">
-            {m.plateNumber}
+            Sample listing
           </AppText>
-        </Card>
+        </View>
 
-        <Card>
-          <AppText variant="overline" tone="secondary">
-            VERIFICATION
-          </AppText>
-          {VERIFICATION_CHECKS.map((c) => (
-            <View key={c.id} style={styles.check}>
-              <AppText>{c.label}</AppText>
-              <AppText variant="caption" tone="muted">
-                Not yet checked
-              </AppText>
-            </View>
-          ))}
-          <AppText variant="caption" tone="muted" style={styles.mt}>
-            Mechanic verification launches with the RevCheck service. Until then, no mechanic is shown as verified.
-          </AppText>
-        </Card>
-
-        <Card>
-          <AppText variant="overline" tone="secondary">
-            RELIABILITY DEPOSIT
-          </AppText>
-          <AppText variant="caption" tone="secondary" style={styles.mt}>
-            Mechanics will hold a refundable deposit. Accepting a job and then cancelling without a valid reason
-            forfeits part of it, so you&apos;re not left waiting. This starts when live bookings go live.
-          </AppText>
-        </Card>
-
-        <Button
-          label="Request roadside help"
-          size="lg"
-          fullWidth
-          onPress={() => {
-            requestDispatch(m.id);
-            router.push('/map');
-          }}
+        <Stats
+          items={[
+            { value: `★ ${m.rating}`, label: 'Rating' },
+            { value: m.jobsCompleted, label: 'Jobs' },
+            { value: `${m.distanceKm}`, label: 'km' },
+            { value: m.etaMinutes, label: 'Min' },
+          ]}
         />
-        <Button label="Book a visit" variant="outline" fullWidth onPress={() => router.push('/booking')} />
+
+        <SectionLabel>Vehicle</SectionLabel>
+        <Rows>
+          <Row first title={m.vehicleRig} subtitle={m.plateNumber} />
+        </Rows>
+
+        <SectionLabel>Verification</SectionLabel>
+        <Rows>
+          {VERIFICATION_CHECKS.map((c, i) => (
+            <Row key={c.id} first={i === 0} title={c.label} meta="Not yet checked" />
+          ))}
+        </Rows>
+        <AppText variant="caption" tone="muted" style={styles.inset}>
+          Mechanic verification launches with the RevCheck service. Until then, no mechanic is shown as verified.
+        </AppText>
+
+        <SectionLabel>Reliability deposit</SectionLabel>
+        <AppText variant="caption" tone="secondary" style={styles.inset}>
+          Mechanics will hold a refundable deposit. Accepting a job and then cancelling without a valid reason forfeits
+          part of it, so you&apos;re not left waiting. This starts when live bookings go live.
+        </AppText>
+
+        <View style={[styles.inset, styles.actions]}>
+          <Button
+            label="Request roadside help"
+            fullWidth
+            onPress={() => {
+              requestDispatch(m.id);
+              router.push('/map');
+            }}
+          />
+          <Button label="Book a visit" variant="outline" fullWidth onPress={() => router.push('/booking')} />
+        </View>
       </ScrollView>
     </View>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <AppText variant="h3">{value}</AppText>
-      <AppText variant="caption" tone="muted">
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: palette.bg },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  head: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: palette.surfaceHigh,
+  page: { flex: 1, backgroundColor: palette.black },
+  content: { paddingTop: spacing.xl, gap: spacing.lg },
+  inset: { paddingHorizontal: H },
+  flex: { flex: 1, gap: 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: H },
+  monogram: {
+    width: 56,
+    height: 56,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
-  badges: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  stats: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-    paddingVertical: spacing.lg,
-  },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  check: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.border,
-  },
-  mt: { marginTop: spacing.sm },
+  monogramText: { color: palette.white, fontSize: 22, fontWeight: '300' },
+  name: { color: palette.white, fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: 1.2 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  actions: { gap: spacing.md, marginTop: spacing.md },
 });

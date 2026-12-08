@@ -1,2 +1,9 @@
-import { FeatureScreen } from '@/components/revcheck/FeatureScreen';
-export default function Screen(){return <FeatureScreen feature="warning"/>;}
+import { router } from 'expo-router';
+
+import { WarningLightModal } from '@/components/revcheck/WarningLightModal';
+import { useRevCheck } from '@/context/RevCheckContext';
+
+export default function Screen() {
+  const { recordDiagnostic } = useRevCheck();
+  return <WarningLightModal onClose={() => router.back()} onDiagnosticDetected={recordDiagnostic} />;
+}
