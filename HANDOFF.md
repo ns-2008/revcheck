@@ -104,9 +104,24 @@ Photo → centre crop (reticle area) → 224×224 → JPEG decode (`jpeg-js`) �
 otherwise "Not sure" with the closest matches; an `other` class lets it say "not a warning light".
 It identifies the **symbol**, never the fault behind it. Results are labelled **Estimate**.
 **No model ships yet** — `src/lib/warningLights/modelAsset.ts` is `null`, and the scanner says so.
-To add one: train with `tools/warning-lights/train_warning_lights.ipynb` (Colab), copy
-`warning_lights.tflite` into `assets/models/`, set `MODEL_ASSET = require('@/assets/models/warning_lights.tflite')`.
-Class order is in `src/lib/warningLights/classes.ts` and must match the notebook's folders.
+Camera path verified on iPhone in Expo Go (2026-12-08): permission, preview, capture, reticle-accurate crop,
+preparation timings ("Test camera capture"). Expo Go has no TFLite, so recognition itself needs a development build.
+
+**Phase 9 data decision (2026-12-08):** the Roboflow datasets were downloaded and inspected but are **not used** —
+they contain stock photos (iStock, Shutterstock, Adobe, Getty, a visible watermark) under a declared CC BY 4.0
+that the uploaders could not grant. Kept for the record: `tools/warning-lights/DATASETS.md`, `DATASET_REPORT.md`, `data/raw/` (git-ignored).
+
+The prototype is trained on **our own photos only**, with each owner's permission:
+- Guide: `tools/warning-lights/COLLECTING_PHOTOS.md` (bulb-check method, 7 classes + other, minimum 8 cars / ~360 photos).
+- Photos: `tools/warning-lights/own-photos/carNN/<class>/`, permissions in `own-photos/cars.csv` (both git-ignored, private).
+- `check_photos.py` (permissions, counts, readiness) → `train_own.py` (MobileNetV3-Small, Python 3.12 venv in
+  `tools/warning-lights/.venv`, CPU: TensorFlow has no Windows GPU support). Splits are **by car**; threshold chosen on validation;
+  writes `runs/<version>/` with `.tflite`, `.json`, `report.md`, confusion matrix, metrics. Export is unquantised (3.75 MB) because
+  quantisation changed answers.
+- Pipeline verified end to end on placeholder shapes only (not a model result).
+- Prototype classes (abs, airbag, battery, brake_system, check_engine, oil_pressure, other, seatbelt) differ from the app's 11 in
+  `classes.ts`; integration must update `classes.ts` to the model's `warning_lights.json` class list.
+- Old Colab notebook `train_warning_lights.ipynb` is superseded.
 
 ### Engine sound (Phase 7)
 Verified API: `useAudioStream` (expo-audio 58) delivers float32 PCM buffers from the microphone on
@@ -132,7 +147,7 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 ## 6. Outstanding issues
 
 See [TESTING-TRACKER.md](TESTING-TRACKER.md) for the full list. Headlines:
-- No trained warning-light model yet (needs a dataset and a Colab run).
+- No trained warning-light model yet: waiting for our own dashboard photos (see `tools/warning-lights/COLLECTING_PHOTOS.md`).
 - Camera crash fix and recognition untested on a physical Android device.
 - Engine-sound recording path untested with a real microphone (maths is unit-tested).
 - `react-native-fast-tflite` is flagged "untested on New Architecture" by React Native Directory metadata (it is Nitro-based; verify in the dev build).

@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions, type FlashMode } from 'expo-camera';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
@@ -40,7 +40,7 @@ function toDiagnostic(cls: WarningLightClass, probability: number): DiagnosticRe
     simulated: false,
     badgeText: cls.level === 'stop' ? 'STOP SAFELY' : cls.level === 'caution' ? 'CHECK SOON' : 'INFORMATION',
     isCritical: cls.level === 'stop',
-    detectedFault: `${cls.name} â€” ${pct}% match`,
+    detectedFault: `${cls.name} — ${pct}% match`,
     frequencySignature: 'Recognised on this phone from your photo',
     repairEstimate: 'Depends on the cause; needs inspection',
     severity:
@@ -65,6 +65,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const isWeb = Platform.OS === 'web';
   const availability = recognitionAvailability();
 
@@ -80,6 +81,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
       });
       const captureMs = Date.now() - t0;
       if (!photo) throw new Error('No photo was captured.');
+      setPhotoUri(photo.uri);
       const crop = reticleCropFraction(photo, viewport, RETICLE);
       if (availability !== 'ready') {
         // No model in this build: still exercise capture and preprocessing, and say so.
@@ -102,6 +104,11 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
     } finally {
       setBusy(false);
     }
+  };
+
+  const retake = () => {
+    setPhotoUri(null);
+    setOutcome(null);
   };
 
   const runDemo = (preset: (typeof WARNING_LIGHT_PRESETS)[number]) => {
@@ -179,7 +186,16 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
           </View>
         )}
 
-        {permission?.granted ? (
+        {photoUri ? (
+          <Image
+            source={{ uri: photoUri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            accessibilityLabel="The photo you just took"
+          />
+        ) : null}
+
+        {permission?.granted && !photoUri ? (
           <View pointerEvents="none" style={styles.reticleLayer}>
             <View style={styles.reticle}>
               <View style={[styles.corner, styles.tl]} />
@@ -189,7 +205,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
               {busy ? <ActivityIndicator color={palette.white} /> : null}
             </View>
             <AppText variant="caption" color={palette.white} style={styles.hint}>
-              {busy ? 'Identifying symbolâ€¦' : 'Fill the frame with one lit symbol'}
+              {busy ? 'Identifying symbol…' : 'Fill the frame with one lit symbol'}
             </AppText>
           </View>
         ) : null}
@@ -199,8 +215,16 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
         <Status availability={availability} isWeb={isWeb} outcome={outcome} />
 
         <Button
-          label={busy ? 'Workingâ€¦' : availability === 'ready' ? 'Capture & identify' : 'Test camera capture'}
-          onPress={() => void capture()}
+          label={
+            busy
+              ? 'Working…'
+              : photoUri
+                ? 'Retake photo'
+                : availability === 'ready'
+                  ? 'Capture & identify'
+                  : 'Take photo'
+          }
+          onPress={() => (photoUri ? retake() : void capture())}
           disabled={busy || !ready || isWeb}
           fullWidth
         />
@@ -243,14 +267,14 @@ function Status({
   let title: string;
   let body: string;
   if (outcome?.status === 'camera-check') {
-    title = 'Camera check passed';
-    body = `Captured ${outcome.width}Ã—${outcome.height} in ${outcome.captureMs} ms and prepared it for the model in ${outcome.prepareMs} ms. No symbol was identified: this build has no recognition model.`;
+    title = 'Photo captured';
+    body = `Captured ${outcome.width}×${outcome.height} in ${outcome.captureMs} ms and prepared it for recognition in ${outcome.prepareMs} ms. Not identified: this prototype has no recognition model yet.`;
   } else if (isWeb) {
     title = 'Phone app only';
     body = 'Recognition runs on the device in the Android app. Demo samples work here.';
   } else if (availability === 'no-native-runtime') {
     title = 'Needs the RevCheck development build';
-    body = 'Expo Go does not include the on-device recognition engine. You can test the camera capture here; demo samples are below.';
+    body = 'Expo Go does not include the on-device recognition engine. You can take a photo here; demo samples are below.';
   } else if (availability === 'no-model') {
     title = 'Recognition model not installed';
     body = 'This build has no trained model yet, so RevCheck will not guess. Demo samples are available below.';

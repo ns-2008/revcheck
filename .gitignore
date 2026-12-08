@@ -41,3 +41,14 @@ example
 # generated native folders
 /ios
 /android
+
+# warning-light training (local only)
+tools/warning-lights/.venv/
+tools/warning-lights/data/
+tools/warning-lights/runs/
+tools/warning-lights/own-photos/car*/
+tools/warning-lights/own-photos/cars.csv
+
+# device logs (private)
+crash.txt
+*.log

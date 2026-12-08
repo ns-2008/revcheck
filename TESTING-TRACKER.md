@@ -37,16 +37,16 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | 12 | Every tab and pushed screen: safe areas, text sizes, no clipped text | | ⬜ |
 | 13 | Persistence: history, profile and vehicle survive an app restart | | ⬜ |
 
-## Needs a trained model
+## Needs a trained model (own photos only)
 
 | # | Check | Status |
 |---|---|---|
-| M1 | Assemble dataset (11 folders, 150+ photos each, licences recorded) | ⛔ needs photos |
-| M2 | Run `tools/warning-lights/train_warning_lights.ipynb`; record test accuracy and answer rate at 0.6 | ⛔ |
-| M3 | Install `warning_lights.tflite` and set `MODEL_ASSET` | ⛔ |
-| M4 | Real dashboards: recognised / unsure / not-a-light behave as designed; glare and night conditions | ⛔ |
-| M5 | Decide whether 0.6 is the right confidence threshold from the notebook's numbers | ⛔ |
-
+| M0 | Roboflow datasets checked, built and rejected for training (stock photos under a declared CC BY licence); see `tools/warning-lights/DATASET_REPORT.md` | ✅ 2026-12-08 |
+| M0b | Own-photo pipeline (`check_photos.py`, `train_own.py`) runs end to end; permission rule, split by car, TFLite export (3.75 MB, matches Keras 50/50), laptop timing 1.1 ms. Verified on placeholder shapes only | ✅ 2026-12-08 |
+| M1 | Collect photos: at least 8 cars with `permission=yes`, 40+ photos per class (see `COLLECTING_PHOTOS.md`); `check_photos.py` says READY | ⛔ needs photos |
+| M2 | Run `train_own.py`; record test accuracy, per-class precision/recall, confusion matrix, threshold, limitations | ⛔ |
+| M3 | Install `warning_lights.tflite`, set `MODEL_ASSET`, update `classes.ts` to the model's 8 classes | ⛔ |
+| M4 | Development build (needs approval): on a real dashboard, recognised / unable to recognise / other behave as designed; time on the phone | ⛔ |
 ## Needs a physical Android device (development build)
 
 | # | Check | Notes | Status |
