@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# RevCheck
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A vehicle diagnostics companion app, built with **Expo SDK 58 / React Native 0.88** and Expo Router. College prototype.
 
-## Get started
+RevCheck helps a driver understand what their car is telling them and find help. It has a monochrome, premium design and is **honest about every result**: each one is labelled **Measured** (computed from real sensor data), **Estimate** (interpreted by rules or a formula) or **Demo** (pre-written sample data).
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+| Feature | Status |
+|---|---|
+| **Engine-sound analysis**: records 10 s from the microphone and measures firing frequency (FFT + harmonic summation), rhythm steadiness, loudness and an MFCC fingerprint; estimates idle RPM from the cylinder count | Working: real on-device signal processing, unit-tested |
+| **Warning-light camera**: live preview, permission handling, capture, retake, crop to the on-screen frame and preparation for an on-device TFLite model | Camera working on iOS and Android. Recognition paused: see below |
+| **Interactive 3D engine** on Home (React Three Fiber + expo-gl): drag to rotate, animated pistons | Working |
+| **"Won't start" triage**: question-based likely causes | Working (rules, labelled Estimate) |
+| Mechanics, booking, prices, roadside dispatch, map | UI prototype with clearly labelled demo data, no backend |
+| Activity history, profile and vehicle, persisted on the device | Working |
 
-2. Start the app
+## Why warning-light recognition is paused
 
-   ```bash
-   npx expo start
-   ```
+The full on-device pipeline exists (capture → crop → resize → TFLite inference → confidence threshold → "unable to recognise"). Training a model needs real dashboard photos with a clear licence. The free public datasets that were reviewed contained stock photos re-labelled as CC BY, so they were rejected. A workflow for collecting our own photos with owner permission is in [`tools/warning-lights/`](tools/warning-lights/COLLECTING_PHOTOS.md). Until a model is trained, the app says so instead of guessing.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # scan the QR code with Expo Go (iOS / Android)
+npx tsc --noEmit        # typecheck
+npx expo lint           # lint
+npm test                # unit tests (Jest)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Android APK builds use EAS: `npx eas-cli@latest build -p android --profile preview`.
 
-### Other setup steps
+## Project layout
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```
+src/app                  screens (Expo Router)
+src/components           UI kit, editorial layout, 3D engine, camera and engine-sound screens
+src/lib/audio            DSP and engine-sound analysis
+src/lib/warningLights    warning-light classes and on-device classifier
+tools/warning-lights     dataset licence review and training scripts (Python)
+```
 
-## Learn more
+## Known limitations
 
-To learn more about developing your project with Expo, look at the following resources:
+- Warning-light recognition needs a trained model and a development build (TFLite is not in Expo Go).
+- The map screen does not open on the Android APK yet.
+- RevCheck identifies symbols and measures sound; it does **not** diagnose mechanical faults.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Photo credits and licences are listed in the app under **Profile → Image credits & licences**.
 
-## Join the community
+## Licence
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+[MIT](LICENSE)
