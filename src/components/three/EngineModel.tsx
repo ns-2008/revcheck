@@ -29,9 +29,10 @@ const CYL_X = [-1.5, -0.5, 0.5, 1.5].map((i) => i * PITCH);
 const PHASE = [0, Math.PI, Math.PI, 0];
 const DECK_Y = 1.25; // top of the block
 
-const metal = { color: '#8a8d91', metalness: 0.85, roughness: 0.32 } as const;
-const darkMetal = { color: '#2a2b2e', metalness: 0.7, roughness: 0.45 } as const;
-const brightMetal = { color: '#c9ccd0', metalness: 0.95, roughness: 0.18 } as const;
+// Moderate metalness: there is no environment map, so fully metallic surfaces would render black.
+const metal = { color: '#a4a7ab', metalness: 0.45, roughness: 0.38 } as const;
+const darkMetal = { color: '#4a4c50', metalness: 0.35, roughness: 0.5 } as const;
+const brightMetal = { color: '#dfe1e4', metalness: 0.55, roughness: 0.25 } as const;
 
 function pistonHeight(theta: number) {
   const s = CRANK_R * Math.sin(theta);
@@ -165,7 +166,7 @@ export function EngineModel({ controls }: { controls: RefObject<EngineControls> 
           {[0.2, 0.24].map((y) => (
             <mesh key={y} position={[0, y, 0]}>
               <torusGeometry args={[BORE, 0.008, 6, 32]} />
-              <meshStandardMaterial color="#1a1a1a" metalness={0.6} roughness={0.5} />
+              <meshStandardMaterial color="#3a3a3a" metalness={0.35} roughness={0.5} />
             </mesh>
           ))}
         </group>
@@ -197,7 +198,7 @@ export function EngineModel({ controls }: { controls: RefObject<EngineControls> 
       <group ref={cover} position={[0, DECK_Y + 0.62, 0]}>
         <mesh>
           <boxGeometry args={[3.7, 0.22, 0.95]} />
-          <meshStandardMaterial color="#151515" metalness={0.5} roughness={0.35} />
+          <meshStandardMaterial color="#333333" metalness={0.35} roughness={0.35} />
         </mesh>
         {CYL_X.map((x) => (
           <mesh key={x} position={[x, 0.12, 0]}>
@@ -220,9 +221,11 @@ export function EngineModel({ controls }: { controls: RefObject<EngineControls> 
 export function EngineLights() {
   return (
     <>
-      <ambientLight intensity={0.25} />
-      <directionalLight position={[3, 5, 4]} intensity={2.2} color="#ffffff" />
-      <directionalLight position={[-4, 2, -3]} intensity={0.8} color="#d8d8d8" />
+      <ambientLight intensity={0.6} />
+      <hemisphereLight args={['#ffffff', '#202020', 0.9]} />
+      <directionalLight position={[3, 5, 4]} intensity={3.2} color="#ffffff" />
+      <directionalLight position={[-4, 2, -3]} intensity={1.4} color="#d8d8d8" />
+      <directionalLight position={[0, -1, 5]} intensity={0.9} color="#ffffff" />
       <pointLight position={[-3.5, 0.5, -2.5]} intensity={6} distance={9} color="#e0483e" />
     </>
   );
