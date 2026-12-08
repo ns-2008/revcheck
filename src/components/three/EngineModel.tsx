@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { PMREMGenerator, type Group, type Mesh } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
+import { CRANK_R, PHASE, pistonHeight } from './kinematics';
+
 /**
  * An original, code-built inline-four engine (no third-party model).
  *
@@ -21,13 +23,9 @@ export interface EngineControls {
   rpm: number;
 }
 
-const CRANK_R = 0.28; // crank throw radius
-const ROD_L = 0.95; // connecting rod length
 const BORE = 0.3; // piston radius
 const PITCH = 0.82; // cylinder spacing along X
 const CYL_X = [-1.5, -0.5, 0.5, 1.5].map((i) => i * PITCH);
-/** Inline-four firing layout: throws at 0°, 180°, 180°, 0°. */
-const PHASE = [0, Math.PI, Math.PI, 0];
 const DECK_Y = 1.25; // top of the block
 
 // Cinematic finishes: dark graphite and gunmetal for the castings, brushed
@@ -38,11 +36,6 @@ const gunmetal = { color: '#3b3e43', metalness: 0.85, roughness: 0.38 } as const
 const steel = { color: '#8d9197', metalness: 0.95, roughness: 0.3 } as const; // rods
 const silver = { color: '#c3c6cb', metalness: 1, roughness: 0.24 } as const; // crank, pistons, valves
 const blackGloss = { color: '#16171a', metalness: 0.6, roughness: 0.2 } as const; // cam cover
-function pistonHeight(theta: number) {
-  const s = CRANK_R * Math.sin(theta);
-  return CRANK_R * Math.cos(theta) + Math.sqrt(ROD_L * ROD_L - s * s);
-}
-
 export function EngineModel({ controls }: { controls: RefObject<EngineControls> }) {
   const root = useRef<Group>(null);
   const head = useRef<Group>(null);

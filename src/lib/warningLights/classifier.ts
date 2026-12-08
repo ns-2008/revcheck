@@ -108,7 +108,7 @@ async function photoToRgb(uri: string, width: number, height: number, cropFracti
   return rgb;
 }
 
-function toProbabilities(raw: Float32Array) {
+export function toProbabilities(raw: Float32Array) {
   // Accept either logits or probabilities.
   const sum = raw.reduce((a, b) => a + b, 0);
   const isProb = raw.every((v) => v >= 0 && v <= 1) && Math.abs(sum - 1) < 0.01;
@@ -133,7 +133,11 @@ export async function classifyPhoto(
   const [output] = await model.run([input.buffer as ArrayBuffer]);
   if (!output) throw new Error('The model returned no output.');
 
-  const outType = model.outputs[0]?.dataType;
+  return interpretOutput(output, model.outputs[0]?.dataType);
+}
+
+/** Turn the model's raw output into a decision. Pure, so it is unit-tested. */
+export function interpretOutput(output: ArrayBuffer, outType?: string): Classification {
   const raw = outType === 'uint8' ? Float32Array.from(new Uint8Array(output), (v) => v / 255) : new Float32Array(output);
   const probs = toProbabilities(raw);
 
