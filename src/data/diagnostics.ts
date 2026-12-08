@@ -7,8 +7,15 @@ import type { Severity } from '@/theme/tokens';
  * recognition exists, so they are always demo data.
  */
 export function resultSource(r: DiagnosticResult): DataSource {
-  if (r.simulated || r.source === 'vision') return 'demo';
+  if (r.simulated) return 'demo';
+  // Vision results are demo presets unless they came from the on-device model.
+  if (r.source === 'vision') return isModelResult(r) ? 'estimate' : 'demo';
   return 'estimate';
+}
+
+/** True for a warning light identified by the on-device model from the user's photo. */
+export function isModelResult(r: DiagnosticResult): boolean {
+  return r.source === 'vision' && !r.simulated && r.id.startsWith('diag-model-');
 }
 
 /** The one result that represents "nothing unusual" from a real recording. */

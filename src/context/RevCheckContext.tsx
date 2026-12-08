@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LatLng } from 'react-native-maps';
 
+import { resultSource } from '@/data/diagnostics';
+
 import {
   DEFAULT_USER_PIN,
   MECHANICS,
@@ -162,7 +164,7 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
         createdAt: now,
         status:
           (result.isCritical ? 'Attention needed' : 'Recorded') +
-          (result.simulated || result.source === 'vision' ? ' (demo)' : ''),
+          (resultSource(result) === 'demo' ? ' (demo)' : ''),
         critical: result.isCritical,
       },
       ...prev,

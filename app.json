@@ -40,6 +40,14 @@
           "imageWidth": 76
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "RevCheck uses the camera to photograph and identify dashboard warning lights. Photos stay on this phone.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
       "expo-audio",
       "expo-image",
       "expo-asset",
@@ -50,7 +58,8 @@
             "enableMinifyInReleaseBuilds": false
           }
         }
-      ]
+      ],
+      "react-native-fast-tflite"
     ],
     "experiments": {
       "typedRoutes": true,

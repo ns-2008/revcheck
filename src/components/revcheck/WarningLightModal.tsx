@@ -1,425 +1,413 @@
-import { CameraView, useCameraPermissions, type FlashMode } from 'expo-camera';
-import { useEffect, useRef, useState } from 'react';
+import { CameraView, useCameraPermissions, type FlashMode } from "expo-camera";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
+  Linking,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
-  Text,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { RevIcon } from '@/components/revcheck/Icon';
+import { RevIcon } from "@/components/revcheck/Icon";
+import { AppText, Button, SourceBadge } from "@/components/ui";
+import { WARNING_LIGHT_PRESETS, type DiagnosticResult } from "@/data/revcheck";
+import type { WarningLightClass } from "@/lib/warningLights/classes";
 import {
-  RevCheckColors,
-  WARNING_LIGHT_PRESETS,
-  type DiagnosticResult,
-  type WarningLightPreset,
-} from '@/data/revcheck';
+  classifyPhoto,
+  isModelInstalled,
+  type Classification,
+} from "@/lib/warningLights/classifier";
+import { palette, spacing } from "@/theme/tokens";
 
 interface WarningLightModalProps {
-  visible: boolean;
+  /** Kept for API compatibility; the scanner is now a regular screen, not a Modal. */
+  visible?: boolean;
   onClose: () => void;
   onDiagnosticDetected: (result: DiagnosticResult) => void;
 }
 
+const RETICLE = 220;
+
+/** Build a report entry from a model prediction. Identifies the symbol only, never the underlying fault. */
+function toDiagnostic(
+  cls: WarningLightClass,
+  probability: number,
+): DiagnosticResult {
+  const pct = Math.round(probability * 100);
+  return {
+    id: `diag-model-${cls.id}`,
+    source: "vision",
+    simulated: false,
+    badgeText:
+      cls.level === "stop"
+        ? "STOP SAFELY"
+        : cls.level === "caution"
+          ? "CHECK SOON"
+          : "INFORMATION",
+    isCritical: cls.level === "stop",
+    detectedFault: `${cls.name} — ${pct}% match`,
+    frequencySignature: "Recognised on this phone from your photo",
+    repairEstimate: "Depends on the cause; needs inspection",
+    severity:
+      cls.level === "stop"
+        ? "Stop when safe"
+        : cls.level === "caution"
+          ? "Have it checked soon"
+          : "For information",
+    recommendedSpecialty: cls.specialty,
+    recommendedMechanicId: cls.mechanicId,
+    summary: cls.meaning,
+    explanation: `${cls.advice} RevCheck recognises the symbol, not the fault that switched it on.`,
+  };
+}
+
+/**
+ * Warning-light scanner: photograph a dashboard symbol and identify it with
+ * an on-device TFLite model. If the model is missing or unsure, it says so.
+ */
 export function WarningLightModal({
-  visible,
   onClose,
   onDiagnosticDetected,
 }: WarningLightModalProps) {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
-  const [flash, setFlash] = useState<FlashMode>('off');
-  const [isCameraReady, setIsCameraReady] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [scanLabel, setScanLabel] = useState('Align dashboard warning icon inside reticle');
-  const analyzeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [flash, setFlash] = useState<FlashMode>("off");
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<
+    Classification | { status: "error"; message: string } | null
+  >(null);
+  const modelInstalled = isModelInstalled();
+  const isWeb = Platform.OS === "web";
 
-  useEffect(() => {
-    if (visible && !permission?.granted && permission?.canAskAgain !== false) {
-      void requestPermission();
-    }
-    return () => {
-      if (analyzeTimerRef.current) {
-        clearTimeout(analyzeTimerRef.current);
-        analyzeTimerRef.current = null;
+  const capture = async () => {
+    if (busy || !ready || !cameraRef.current) return;
+    setBusy(true);
+    setOutcome(null);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.8,
+        shutterSound: false,
+      });
+      if (!photo) throw new Error("No photo was captured.");
+      const result = await classifyPhoto(photo);
+      if (result.status === "recognised") {
+        onDiagnosticDetected(
+          toDiagnostic(result.top.cls, result.top.probability),
+        );
+        onClose();
+        return;
       }
-    };
-  }, [permission?.canAskAgain, permission?.granted, requestPermission, visible]);
-
-  const finishWithPreset = (preset: WarningLightPreset) => {
-    if (isAnalyzing) return;
-    setIsAnalyzing(true);
-    setScanLabel(`Analyzing ${preset.label} cluster signature...`);
-    analyzeTimerRef.current = setTimeout(() => {
-      setIsAnalyzing(false);
-      setScanLabel('Align dashboard warning icon inside reticle');
-      onDiagnosticDetected(preset.diagnostic);
-      onClose();
-    }, 850);
+      setOutcome(result);
+    } catch (e) {
+      setOutcome({
+        status: "error",
+        message: e instanceof Error ? e.message : "Something went wrong.",
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleCapturePhoto = async () => {
-    if (isAnalyzing) return;
-    setIsAnalyzing(true);
-    setScanLabel('Capturing cluster frame & running Vision AI...');
-    try {
-      if (cameraRef.current && isCameraReady) {
-        await cameraRef.current.takePictureAsync({ quality: 0.6, skipProcessing: true });
-      }
-    } catch {
-      // Smooth fallback if simulator lacks hardware camera
-    }
-    analyzeTimerRef.current = setTimeout(() => {
-      setIsAnalyzing(false);
-      setScanLabel('Align dashboard warning icon inside reticle');
-      onDiagnosticDetected(WARNING_LIGHT_PRESETS[0].diagnostic);
-      onClose();
-    }, 900);
+  const runDemo = (preset: (typeof WARNING_LIGHT_PRESETS)[number]) => {
+    onDiagnosticDetected({ ...preset.diagnostic, simulated: true });
+    onClose();
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
-        {/* Top Modal Header */}
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={onClose}
-            style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
-            <RevIcon ios="chevron.left" android="arrow_back" size={18} color={RevCheckColors.violet} fallbackGlyph="<" />
-          </Pressable>
+    <View
+      style={[
+        styles.page,
+        {
+          paddingTop: insets.top + spacing.sm,
+          paddingBottom: insets.bottom + spacing.md,
+        },
+      ]}
+    >
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={onClose}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
+          <RevIcon
+            ios="chevron.left"
+            android="arrow_back"
+            size={18}
+            color={palette.white}
+            fallbackGlyph="<"
+          />
+        </Pressable>
+        <AppText variant="overline" color={palette.white}>
+          WARNING LIGHT
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            flash === "on" ? "Turn flash off" : "Turn flash on"
+          }
+          onPress={() => setFlash((f) => (f === "off" ? "on" : "off"))}
+          hitSlop={10}
+          style={styles.iconBtn}
+        >
+          <RevIcon
+            ios={flash === "on" ? "bolt.fill" : "bolt.slash.fill"}
+            android={flash === "on" ? "flash_on" : "flash_off"}
+            size={17}
+            color={flash === "on" ? palette.white : palette.textMuted}
+            fallbackGlyph="F"
+          />
+        </Pressable>
+      </View>
 
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Back · Warning Light</Text>
-            <Text style={styles.headerSubtitle}>OBD &amp; Cluster Symbol AI</Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Toggle flash"
-            onPress={() => setFlash((prev) => (prev === 'off' ? 'on' : 'off'))}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              flash === 'on' && styles.iconBtnActive,
-              pressed && styles.pressed,
-            ]}>
-            <RevIcon
-              ios={flash === 'on' ? 'bolt.fill' : 'bolt.slash.fill'}
-              android={flash === 'on' ? 'flash_on' : 'flash_off'}
-              size={17}
-              color={flash === 'on' ? RevCheckColors.white : RevCheckColors.violet}
-              fallbackGlyph="F"
-            />
-          </Pressable>
-        </View>
-
-        {/* Dark Framed Viewfinder */}
-        <View style={styles.viewportWrapper}>
-          {permission?.granted ? (
-            <CameraView
-              ref={cameraRef}
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              flash={flash}
-              onCameraReady={() => setIsCameraReady(true)}
-            />
-          ) : (
-            <View style={styles.permissionBox}>
-              <RevIcon
-                ios="camera.viewfinder"
-                android="camera_alt"
-                size={36}
-                color={RevCheckColors.coral}
-                fallbackGlyph="CAM"
-              />
-              <Text style={styles.permissionTitle}>Camera Access Required</Text>
-              <Text style={styles.permissionDesc}>
-                Allow camera access to scan your car or bike dashboard warning lights, or use a simulated cluster test below.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void requestPermission()}
-                style={({ pressed }) => [styles.permissionBtn, pressed && styles.pressed]}>
-                <Text style={styles.permissionBtnText}>Grant Camera Permission</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {/* Targeting Reticle Overlay */}
-          <View pointerEvents="none" style={styles.reticleOverlay}>
-            <View style={styles.reticleBox}>
-              <View style={[styles.corner, styles.topLeft]} />
-              <View style={[styles.corner, styles.topRight]} />
-              <View style={[styles.corner, styles.bottomLeft]} />
-              <View style={[styles.corner, styles.bottomRight]} />
-              {isAnalyzing && (
-                <View style={styles.analyzingPill}>
-                  <ActivityIndicator size="small" color={RevCheckColors.coral} />
-                  <Text style={styles.analyzingText}>Scanning...</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.reticleHint}>{scanLabel}</Text>
-          </View>
-        </View>
-
-        {/* Instant Dashboard Symbol Presets in Warm Amber */}
-        <View style={styles.presetSection}>
-          <Text style={styles.presetHeading}>INSTANT CLUSTER TEST PRESETS</Text>
-          <View style={styles.presetRow}>
-            {WARNING_LIGHT_PRESETS.map((preset) => (
-              <Pressable
-                key={preset.id}
-                accessibilityRole="button"
-                disabled={isAnalyzing}
-                onPress={() => finishWithPreset(preset)}
-                style={({ pressed }) => [styles.presetChip, pressed && styles.pressed]}>
-                <Text style={styles.presetCode}>{preset.code}</Text>
-                <Text numberOfLines={1} style={styles.presetLabel}>
-                  {preset.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {/* Coral Primary Capture CTA */}
-        <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Capture warning light"
-            disabled={isAnalyzing}
-            onPress={() => void handleCapturePhoto()}
-            style={({ pressed }) => [
-              styles.captureBtn,
-              isAnalyzing && styles.captureBtnDisabled,
-              pressed && styles.pressed,
-            ]}>
+      <View style={styles.viewport}>
+        {permission?.granted ? (
+          <CameraView
+            ref={cameraRef}
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            flash={flash}
+            onCameraReady={() => setReady(true)}
+            onMountError={(e) =>
+              setOutcome({ status: "error", message: e.message })
+            }
+          />
+        ) : (
+          <View style={styles.permission}>
             <RevIcon
               ios="camera.viewfinder"
               android="camera_alt"
-              size={20}
-              color={RevCheckColors.white}
-              fallbackGlyph="O"
+              size={32}
+              color={palette.textSecondary}
+              fallbackGlyph="CAM"
             />
-            <Text style={styles.captureBtnText}>
-              {isAnalyzing ? 'Analyzing Warning Light...' : 'Capture & Identify Symbol'}
-            </Text>
-          </Pressable>
-        </View>
+            <AppText variant="h3">Camera access needed</AppText>
+            <AppText variant="caption" tone="secondary" style={styles.center}>
+              RevCheck uses the camera to photograph a dashboard symbol. Photos
+              stay on this phone.
+            </AppText>
+            {permission && !permission.canAskAgain ? (
+              <Button
+                label="Open settings"
+                variant="outline"
+                onPress={() => void Linking.openSettings()}
+              />
+            ) : (
+              <Button
+                label="Allow camera"
+                variant="outline"
+                onPress={() => void requestPermission()}
+              />
+            )}
+          </View>
+        )}
+
+        {permission?.granted ? (
+          <View pointerEvents="none" style={styles.reticleLayer}>
+            <View style={styles.reticle}>
+              <View style={[styles.corner, styles.tl]} />
+              <View style={[styles.corner, styles.tr]} />
+              <View style={[styles.corner, styles.bl]} />
+              <View style={[styles.corner, styles.br]} />
+              {busy ? <ActivityIndicator color={palette.white} /> : null}
+            </View>
+            <AppText
+              variant="caption"
+              color={palette.white}
+              style={styles.hint}
+            >
+              {busy
+                ? "Identifying symbol…"
+                : "Fill the frame with one lit symbol"}
+            </AppText>
+          </View>
+        ) : null}
       </View>
-    </Modal>
+
+      <ScrollView
+        style={styles.bottom}
+        contentContainerStyle={styles.bottomContent}
+      >
+        <Status
+          modelInstalled={modelInstalled}
+          isWeb={isWeb}
+          outcome={outcome}
+        />
+
+        <Button
+          label={busy ? "Identifying…" : "Capture & identify"}
+          onPress={() => void capture()}
+          disabled={busy || !ready || !modelInstalled || isWeb}
+          fullWidth
+        />
+
+        <View style={styles.demoHead}>
+          <AppText variant="overline" tone="muted">
+            DEMO SAMPLES
+          </AppText>
+          <SourceBadge source="demo" />
+        </View>
+        <View style={styles.demoRow}>
+          {WARNING_LIGHT_PRESETS.map((p) => (
+            <Pressable
+              key={p.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Demo sample: ${p.label}. Not from your vehicle.`}
+              disabled={busy}
+              onPress={() => runDemo(p)}
+              style={({ pressed }) => [styles.demo, pressed && styles.pressed]}
+            >
+              <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                {p.label}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
+function Status({
+  modelInstalled,
+  isWeb,
+  outcome,
+}: {
+  modelInstalled: boolean;
+  isWeb: boolean;
+  outcome: Classification | { status: "error"; message: string } | null;
+}) {
+  let title: string;
+  let body: string;
+  if (isWeb) {
+    title = "Phone app only";
+    body =
+      "Recognition runs on the device in the Android app. Demo samples work here.";
+  } else if (!modelInstalled) {
+    title = "Recognition model not installed";
+    body =
+      "This build has no trained model yet, so RevCheck will not guess. Demo samples are available below.";
+  } else if (!outcome) {
+    title = "On-device recognition";
+    body =
+      "Identifies common warning symbols. It names the symbol, not the fault behind it.";
+  } else if (outcome.status === "error") {
+    title = "Could not identify";
+    body = outcome.message;
+  } else if (outcome.status === "not-a-light") {
+    title = "No known warning light";
+    body =
+      "That does not look like a symbol RevCheck knows. Move closer so one lit symbol fills the frame.";
+  } else if (outcome.status === "recognised") {
+    title = outcome.top.cls.name;
+    body = outcome.top.cls.meaning;
+  } else {
+    const names = outcome.alternatives
+      .map((a) => `${a.cls.name} ${Math.round(a.probability * 100)}%`)
+      .join(" · ");
+    title = "Not sure";
+    body = `Too uncertain to name a symbol. Closest: ${names}. Try again closer, without glare.`;
+  }
+  return (
+    <View style={styles.status} accessibilityLiveRegion="polite">
+      <AppText variant="bodyStrong">{title}</AppText>
+      <AppText variant="caption" tone="muted">
+        {body}
+      </AppText>
+    </View>
+  );
+}
+
+const C = 26;
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    backgroundColor: RevCheckColors.bg,
-    paddingHorizontal: 16,
-    gap: 14,
+    backgroundColor: palette.black,
+    paddingHorizontal: spacing.xl,
+    gap: spacing.md,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   iconBtn: {
     width: 40,
     height: 40,
-    borderRadius: 14,
-    backgroundColor: RevCheckColors.cardWhite,
-    borderWidth: 1,
-    borderColor: RevCheckColors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  iconBtnActive: {
-    backgroundColor: RevCheckColors.violet,
-    borderColor: RevCheckColors.violet,
-  },
-  headerCenter: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    color: RevCheckColors.textPrimary,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  headerSubtitle: {
-    color: RevCheckColors.violet,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  viewportWrapper: {
+  viewport: {
     flex: 1,
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: RevCheckColors.viewfinder,
-    borderWidth: 2,
-    borderColor: RevCheckColors.viewfinderBorder,
+    minHeight: 280,
+    overflow: "hidden",
+    backgroundColor: palette.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.borderStrong,
   },
-  permissionBox: {
+  permission: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    padding: spacing.xl,
   },
-  permissionTitle: {
-    color: RevCheckColors.textPrimary,
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  permissionDesc: {
-    color: RevCheckColors.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  permissionBtn: {
-    backgroundColor: RevCheckColors.coral,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 12,
-    marginTop: 4,
-  },
-  permissionBtnText: {
-    color: RevCheckColors.white,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  reticleOverlay: {
+  center: { textAlign: "center" },
+  reticleLayer: {
     ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.lg,
   },
-  reticleBox: {
-    width: 210,
-    height: 210,
-    alignItems: 'center',
-    justifyContent: 'center',
+  reticle: {
+    width: RETICLE,
+    height: RETICLE,
+    alignItems: "center",
+    justifyContent: "center",
   },
   corner: {
-    position: 'absolute',
-    width: 28,
-    height: 28,
-    borderColor: RevCheckColors.coral,
+    position: "absolute",
+    width: C,
+    height: C,
+    borderColor: palette.white,
   },
-  topLeft: {
-    top: 0,
-    left: 0,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-    borderTopLeftRadius: 10,
+  tl: { top: 0, left: 0, borderTopWidth: 2, borderLeftWidth: 2 },
+  tr: { top: 0, right: 0, borderTopWidth: 2, borderRightWidth: 2 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 2, borderLeftWidth: 2 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 2, borderRightWidth: 2 },
+  hint: {
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
-  topRight: {
-    top: 0,
-    right: 0,
-    borderTopWidth: 3,
-    borderRightWidth: 3,
-    borderTopRightRadius: 10,
-  },
-  bottomLeft: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: 3,
-    borderLeftWidth: 3,
-    borderBottomLeftRadius: 10,
-  },
-  bottomRight: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
-    borderBottomRightRadius: 10,
-  },
-  analyzingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(20, 23, 27, 0.9)',
-    borderWidth: 1,
-    borderColor: RevCheckColors.coral,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  analyzingText: {
-    color: RevCheckColors.violet,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reticleHint: {
-    color: RevCheckColors.violet,
-    fontSize: 12,
-    fontWeight: '600',
-    backgroundColor: 'rgba(20, 23, 27, 0.9)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  presetSection: {
-    gap: 8,
-  },
-  presetHeading: {
-    color: RevCheckColors.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  presetRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  presetChip: {
-    flex: 1,
-    backgroundColor: RevCheckColors.amber,
-    borderWidth: 1,
-    borderColor: RevCheckColors.amberBorder,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+  bottom: { flexGrow: 0, maxHeight: 300 },
+  bottomContent: { gap: spacing.md },
+  status: {
     gap: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.border,
+    paddingTop: spacing.md,
   },
-  presetCode: {
-    color: RevCheckColors.amberText,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+  demoHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: spacing.xs,
   },
-  presetLabel: {
-    color: RevCheckColors.textPrimary,
-    fontSize: 12,
-    fontWeight: '800',
+  demoRow: { flexDirection: "row", gap: spacing.sm },
+  demo: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    alignItems: "center",
   },
-  footer: {
-    paddingTop: 2,
-  },
-  captureBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    backgroundColor: RevCheckColors.coral,
-    borderRadius: 16,
-    paddingVertical: 15,
-  },
-  captureBtnDisabled: {
-    opacity: 0.65,
-  },
-  captureBtnText: {
-    color: RevCheckColors.white,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  pressed: {
-    opacity: 0.8,
-  },
+  pressed: { opacity: 0.7 },
 });
