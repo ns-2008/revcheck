@@ -51,7 +51,8 @@ a trained model, or real-world testing. Update the Status column as items are ch
 
 | # | Check | Notes | Status |
 |---|---|---|---|
-| A0 | **All Android tests are pending: no Android device available yet (as of 2026-12-08)** | iOS is tested first | ⏸ |
+| A0 | Preview APK (EAS build 71378267) installed on the owner's Android phone: app works (reported 2026-12-08) | Individual items below not yet checked one by one | ✅ |
+| A8 | **Map screen does not open on Android** (preview APK) | Known issue, deferred by the owner. Likely Google Maps API key / react-native-maps config on Android | ❌ deferred |
 | A1 | Original camera crash is gone | Fixes: expo-camera plugin, no fullscreen Modal, capture only after `onCameraReady`, mount errors surfaced. If it still crashes, capture `adb logcat` | ⬜ |
 | A2 | `react-native-fast-tflite` loads under the New Architecture | Directory metadata says "untested on New Architecture" | ⬜ |
 | A3 | Photo → crop → decode → inference runs and is fast enough (<1 s) | Crop now maps the on-screen reticle to photo pixels (cover scaling); confirm on Android camera aspect ratios | ⬜ |

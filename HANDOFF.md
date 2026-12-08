@@ -3,7 +3,7 @@
 _Last updated: 2026-12-08. Read this first when resuming. Device testing status lives in
 [TESTING-TRACKER.md](TESTING-TRACKER.md)._
 
-The folder and package are named `skillswap`, but the app is **RevCheck**, a vehicle
+The folder is `RevCheck` (renamed from `skillswap` on 2026-12-08); the npm package name is still `skillswap`. The app is **RevCheck**, a vehicle
 diagnostics and roadside-mechanic app built with Expo SDK 58 and Expo Router.
 
 **Next milestone:** review the whole app in **Expo Go on iPhone**, list issues, then arrange the
@@ -13,7 +13,7 @@ Android development build (EAS) — only with the user's explicit approval.
 
 ## 1. How to resume
 
-Run from PowerShell in `C:\Users\neils\Documents\skillswap`.
+Run from PowerShell in `C:\Users\neils\Documents\RevCheck`.
 
 ```powershell
 npx expo start --clear
