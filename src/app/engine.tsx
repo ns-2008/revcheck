@@ -1,2 +1,5 @@
-import { FeatureScreen } from '@/components/revcheck/FeatureScreen';
-export default function Screen(){return <FeatureScreen feature="engine"/>;}
+import { EngineSoundScreen } from '@/components/revcheck/EngineSoundScreen';
+
+export default function Screen() {
+  return <EngineSoundScreen />;
+}

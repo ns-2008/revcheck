@@ -8,6 +8,7 @@ import type { Severity } from '@/theme/tokens';
  */
 export function resultSource(r: DiagnosticResult): DataSource {
   if (r.simulated) return 'demo';
+  if (r.measurements) return 'measured';
   // Vision results are demo presets unless they came from the on-device model.
   if (r.source === 'vision') return isModelResult(r) ? 'estimate' : 'demo';
   return 'estimate';
@@ -28,6 +29,7 @@ export function isNormalResult(r: DiagnosticResult): boolean {
  * normal result is shown as neutral info, never as a clean bill of health.
  */
 export function resultSeverity(r: DiagnosticResult): Severity {
+  if (r.measurements) return 'info'; // a measurement, not a verdict
   if (isNormalResult(r)) return resultSource(r) === 'demo' ? 'info' : 'ok';
   return r.isCritical ? 'critical' : 'caution';
 }
@@ -35,7 +37,7 @@ export function resultSeverity(r: DiagnosticResult): Severity {
 export function resultSeverityLabel(r: DiagnosticResult): string | undefined {
   const s = resultSeverity(r);
   if (s === 'ok') return 'No unusual sound';
-  if (s === 'info') return 'Sample result';
+  if (s === 'info') return r.measurements ? 'Measurement' : 'Sample result';
   return undefined;
 }
 

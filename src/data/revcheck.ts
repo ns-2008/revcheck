@@ -36,6 +36,16 @@ export interface DiagnosticResult {
   recommendedMechanicId: string;
   summary: string;
   explanation: string;
+  /** Present only for a real engine recording analysed on the phone. */
+  measurements?: {
+    levelDbfs: number;
+    dominantHz: number;
+    firingHz: number | null;
+    rpm: number | null;
+    cylinders: number;
+    firingVariation: number | null;
+    mfcc: number[];
+  };
 }
 
 /**
@@ -245,51 +255,6 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
   },
 ];
 
-/**
- * Classifies 6-second expo-audio dB metering samples into distinct acoustic diagnostics.
- */
-export function classifyAcousticSamples(dbSamples: number[]): DiagnosticResult {
-  if (dbSamples.length === 0) {
-    return ACOUSTIC_SCENARIOS[0];
-  }
-
-  const clamped = dbSamples.map((db) => Math.max(-80, Math.min(0, db)));
-  const avgDb = clamped.reduce((acc, v) => acc + v, 0) / clamped.length;
-  const peakDb = Math.max(...clamped);
-  const crestDb = peakDb - avgDb;
-
-  let spikeEvents = 0;
-  let inSpike = false;
-  for (let i = 0; i < clamped.length; i++) {
-    const isAboveSpikeThreshold = clamped[i] - avgDb >= 7.5;
-    if (isAboveSpikeThreshold && !inSpike) {
-      spikeEvents += 1;
-      inSpike = true;
-    } else if (!isAboveSpikeThreshold) {
-      inSpike = false;
-    }
-  }
-
-  const highEnergyCount = clamped.filter((v) => v >= -24).length;
-  const highEnergyRatio = highEnergyCount / clamped.length;
-
-  // 1. Quiet input -> Quiet / Normal Idle
-  if (avgDb < -35 && peakDb < -22 && spikeEvents < 2) {
-    return ACOUSTIC_SCENARIOS[0];
-  }
-
-  // 2. Rhythmic spikes -> Timing Chain / Valve Knock
-  if (spikeEvents >= 3 || (crestDb >= 11 && highEnergyRatio < 0.5)) {
-    return ACOUSTIC_SCENARIOS[1];
-  }
-
-  // 3. High-amplitude sustained sound -> Belt or Exhaust fault
-  if (avgDb >= -15 && highEnergyRatio >= 0.65) {
-    return ACOUSTIC_SCENARIOS[3];
-  }
-
-  return ACOUSTIC_SCENARIOS[2];
-}
 
 export interface WarningLightPreset {
   id: string;
