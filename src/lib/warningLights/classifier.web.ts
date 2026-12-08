@@ -13,6 +13,11 @@ export type Classification =
   | { status: 'unsure'; alternatives: Prediction[] }
   | { status: 'not-a-light'; top: Prediction };
 
+export type Availability = 'ready' | 'no-native-runtime' | 'no-model';
+export function recognitionAvailability(): Availability {
+  return 'no-native-runtime';
+}
+
 export function isModelInstalled() {
   return false;
 }

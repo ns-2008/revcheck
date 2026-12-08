@@ -1,6 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import jpeg from 'jpeg-js';
-import { loadTensorflowModel, type TfliteModel } from 'react-native-fast-tflite';
+import type { TfliteModel } from 'react-native-fast-tflite';
 
 import { MIN_CONFIDENCE, WARNING_LIGHT_CLASSES, type WarningLightClass } from './classes';
 import { MODEL_ASSET } from './modelAsset';
@@ -19,13 +19,42 @@ export type Classification =
 
 let modelPromise: Promise<TfliteModel> | null = null;
 
+type FastTflite = typeof import('react-native-fast-tflite');
+let tflite: FastTflite | null | undefined;
+
+/**
+ * Load the TFLite native module lazily. Expo Go does not include it, and
+ * importing it there throws, so the scanner checks availability first.
+ */
+function getTflite(): FastTflite | null {
+  if (tflite !== undefined) return tflite;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    tflite = require('react-native-fast-tflite') as FastTflite;
+  } catch {
+    tflite = null;
+  }
+  return tflite;
+}
+
+export type Availability = 'ready' | 'no-native-runtime' | 'no-model';
+
+/** Whether recognition can run in this build. */
+export function recognitionAvailability(): Availability {
+  if (!getTflite()) return 'no-native-runtime';
+  if (MODEL_ASSET === null) return 'no-model';
+  return 'ready';
+}
+
 export function isModelInstalled() {
   return MODEL_ASSET !== null;
 }
 
 function getModel() {
   if (MODEL_ASSET === null) throw new Error('Warning-light model is not installed.');
-  modelPromise ??= loadTensorflowModel(MODEL_ASSET, []).then((m) => {
+  const lib = getTflite();
+  if (!lib) throw new Error('Recognition needs the RevCheck development build.');
+  modelPromise ??= lib.loadTensorflowModel(MODEL_ASSET, []).then((m) => {
     const out = m.outputs[0]?.shape ?? [];
     const n = out[out.length - 1];
     if (n !== WARNING_LIGHT_CLASSES.length) {
