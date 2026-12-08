@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EngineSection } from '@/components/three/EngineSection';
 import { AppText, Button } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { palette, spacing } from '@/theme/tokens';
@@ -157,17 +158,20 @@ export default function Home() {
         </View>
 
         {/* ── Section 2: diagnostics, over the tail-light photograph ── */}
+        {/* ── Section 2: engineering, real-time 3D ───────────────── */}
+        <EngineSection scrollY={scrollY} top={heroH} height={height * SECTION_SCALE} screenH={height} k={k} />
+
         <PhotoSection
           scrollY={scrollY}
           k={k}
-          top={heroH}
+          top={heroH + height * SECTION_SCALE}
           screenH={height}
           width={width}
           photo={TAIL}
           aspect={TAIL_ASPECT}
           layout="right"
           photoLabel="Red tail lights in the dark"
-          overline="01 · Diagnostics"
+          overline="02 · Diagnostics"
           title={'LISTEN.\nLOOK.\nUNDERSTAND.'}
           body="Record the engine, photograph a warning light, or walk through a no-start check. Results are labelled as demo or estimate until real analysis is available."
           cta="Open diagnostics"
@@ -178,7 +182,7 @@ export default function Home() {
         <PhotoSection
           scrollY={scrollY}
           k={k}
-          top={heroH + height * SECTION_SCALE}
+          top={heroH + height * SECTION_SCALE * 2}
           screenH={height}
           width={width}
           photo={MECHANIC}
@@ -186,7 +190,7 @@ export default function Home() {
           layout="full"
           dim={0.45}
           photoLabel="Mechanic leaning into an engine bay in a workshop"
-          overline="02 · Mechanics"
+          overline="03 · Mechanics"
           title={'HELP, WHERE\nYOU STOPPED.'}
           body="Browse nearby mechanics by specialty. Listings are sample data, and verification launches with the RevCheck service."
           cta="Find a mechanic"
@@ -197,7 +201,7 @@ export default function Home() {
         <PhotoSection
           scrollY={scrollY}
           k={k}
-          top={heroH + height * SECTION_SCALE * 2}
+          top={heroH + height * SECTION_SCALE * 3}
           screenH={height}
           width={width}
           photo={GAUGES}
@@ -205,7 +209,7 @@ export default function Home() {
           layout="wide"
           dim={0.15}
           photoLabel="Instrument cluster glowing red in a dark cabin"
-          overline="03 · Vehicle health"
+          overline="04 · Vehicle health"
           title={'EVERY CHECK,\nON RECORD.'}
           body={
             diagnostic
