@@ -7,7 +7,8 @@ import { EngineLights, EngineModel, type EngineControls } from '@/components/thr
 /** Native renderer (iOS/Android) via expo-gl. */
 export function EngineCanvas({ controls }: { controls: RefObject<EngineControls> }) {
   return (
-    <Canvas style={StyleSheet.absoluteFill} camera={{ position: [0, 1.2, 6.2], fov: 38 }}>
+    <Canvas
+      shadows style={StyleSheet.absoluteFill} camera={{ position: [0, 1.2, 6.2], fov: 38 }}>
       <EngineLights />
       <EngineModel controls={controls} />
     </Canvas>

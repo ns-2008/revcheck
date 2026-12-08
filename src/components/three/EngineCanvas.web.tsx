@@ -16,6 +16,7 @@ export function EngineCanvas({ controls }: { controls: RefObject<EngineControls>
   if (!isClient) return null;
   return (
     <Canvas
+      shadows
       style={{ position: 'absolute', inset: 0 }}
       camera={{ position: [0, 1.2, 6.2], fov: 38 }}
       dpr={[1, 2]}>
