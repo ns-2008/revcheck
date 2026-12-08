@@ -49,5 +49,5 @@ export function findVehicle(id: string | null | undefined): VehicleModel | undef
 }
 
 export const VEHICLE_PHOTOS = {
-  gtc4lusso: require('@/assets/images/hero-gtc4lusso.jpg'),
+  gtc4lusso: require('@/assets/images/gtc4lusso-mono.jpg'),
 } as const;

@@ -119,15 +119,15 @@ export function MechanicMap({
         <Circle
           center={userPin}
           radius={480}
-          strokeColor="rgba(75, 63, 158, 0.28)"
-          fillColor="rgba(232, 224, 248, 0.32)"
+          strokeColor="rgba(255, 255, 255, 0.28)"
+          fillColor="rgba(255, 255, 255, 0.08)"
           strokeWidth={1.5}
         />
         <Circle
           center={userPin}
           radius={190}
-          strokeColor="rgba(242, 92, 59, 0.48)"
-          fillColor="rgba(253, 232, 220, 0.42)"
+          strokeColor="rgba(224, 72, 62, 0.6)"
+          fillColor="rgba(224, 72, 62, 0.12)"
           strokeWidth={1.5}
         />
 
@@ -156,7 +156,7 @@ export function MechanicMap({
           <>
             <Polyline
               coordinates={activeRoute}
-              strokeColor="rgba(75, 63, 158, 0.25)"
+              strokeColor="rgba(255, 255, 255, 0.25)"
               strokeWidth={11}
               lineCap="round"
               lineJoin="round"
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   },
   hintPill: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(250, 247, 242, 0.94)',
+    backgroundColor: 'rgba(20, 20, 20, 0.94)',
     borderWidth: 1,
     borderColor: RevCheckColors.lavenderBorder,
     paddingHorizontal: 10,
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(232, 224, 248, 0.9)',
+    backgroundColor: 'rgba(30, 30, 30, 0.9)',
     borderWidth: 2,
     borderColor: RevCheckColors.violet,
     alignItems: 'center',

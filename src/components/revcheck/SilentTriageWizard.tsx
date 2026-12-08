@@ -336,10 +336,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.18)',
   },
   cardBadgeAmber: {
-    backgroundColor: 'rgba(217, 119, 6, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   cardBadgePeach: {
-    backgroundColor: 'rgba(242, 92, 59, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   cardBadgeText: {
     fontSize: 10,
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     color: RevCheckColors.white,
   },
   textOnVioletMuted: {
-    color: 'rgba(232, 224, 248, 0.88)',
+    color: 'rgba(245, 245, 245, 0.8)',
   },
   optionsList: {
     gap: 8,
@@ -391,15 +391,15 @@ const styles = StyleSheet.create({
   },
   optionOnViolet: {
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderColor: 'rgba(232, 224, 248, 0.25)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   optionOnVioletSelected: {
-    backgroundColor: 'rgba(242, 92, 59, 0.28)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderColor: RevCheckColors.coral,
   },
   optionLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.76)',
-    borderColor: 'rgba(26, 23, 38, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   optionLightSelected: {
     backgroundColor: RevCheckColors.cardWhite,
