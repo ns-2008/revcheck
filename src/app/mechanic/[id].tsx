@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
-import { H, Row, Rows, SectionLabel, Stats } from '@/components/editorial';
+import { H, Row, Rows, SectionLabel, Stats, readable } from '@/components/editorial';
 import { AppText, Badge, Button, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { palette, spacing } from '@/theme/tokens';
@@ -29,7 +29,7 @@ export default function MechanicProfile() {
   if (!m) {
     return (
       <View style={styles.page}>
-        <SubScreenHeader title="Mechanic" onBack={() => router.back()} />
+        <SubScreenHeader title="Mechanic" />
         <View style={styles.content}>
           <AppText>This mechanic is no longer listed.</AppText>
         </View>
@@ -39,8 +39,8 @@ export default function MechanicProfile() {
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title={m.name} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
+      <SubScreenHeader title={m.name} />
+      <ScrollView contentContainerStyle={[readable, styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         <View style={styles.head}>
           <View style={styles.monogram}>
             <AppText style={styles.monogramText}>{m.name.slice(0, 1).toUpperCase()}</AppText>

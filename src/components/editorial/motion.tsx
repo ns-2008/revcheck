@@ -20,6 +20,7 @@ import Animated, {
 
 import { RevIcon } from '@/components/revcheck/Icon';
 import { AppText } from '@/components/ui/AppText';
+import { useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 /**
@@ -81,11 +82,13 @@ export function Rise({ children, delay = 0, style }: { children: ReactNode; dela
 }
 
 /** Large uppercase title. Each line slides up into place, one after another. */
-export function BigTitle({ children, max = 62 }: { children: string; max?: number }) {
-  const { width } = useWindowDimensions();
+export function BigTitle({ children, max }: { children: string; max?: number }) {
+  const { width, height } = useWindowDimensions();
+  const wide = useWide();
+  const limit = max ?? (wide ? Math.min(104, height * 0.16) : 62);
   const longest = Math.max(...children.split(/\s+/).map((word) => word.length), 1);
   // Uppercase letters are about 0.72 of the font size wide: shrink so no word breaks.
-  const size = Math.max(24, Math.min(max, (Math.min(width, 600) - spacing.xl * 2) / (longest * 0.72)));
+  const size = Math.max(24, Math.min(limit, (Math.min(width, wide ? 760 : 600) - spacing.xl * 2) / (longest * 0.72)));
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={children.replace(/\n/g, ' ')}>
       {children.split('\n').map((line, i) => (
@@ -177,9 +180,14 @@ export function Band({
   height: number;
   onPress: () => void;
 }) {
+  const wide = useWide();
   return (
-    <Press accessibilityRole="button" accessibilityLabel={`${title.replace(/\n/g, ' ')}. ${detail}`} onPress={onPress} style={[styles.band, { height }]}>
-      <View style={styles.bandImage}>
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={`${title.replace(/\n/g, ' ')}. ${detail}`}
+      onPress={onPress}
+      style={[styles.band, wide && styles.bandWide, { height }]}>
+      <View style={[styles.bandImage, wide && styles.bandImageWide]}>
         <Image
           source={image}
           style={StyleSheet.absoluteFill}
@@ -190,13 +198,13 @@ export function Band({
           accessibilityIgnoresInvertColors
         />
         <LinearGradient
-          colors={['#000', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)']}
+          colors={wide ? ['rgba(0,0,0,0.5)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.5)'] : ['#000', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)']}
           locations={[0, 0.45, 1]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFill}
         />
-        <LinearGradient colors={['#000', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', '#000']} locations={[0, 0.25, 0.75, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['#000', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', '#000']} locations={wide ? [0, 0.2, 0.45, 0.95] : [0, 0.25, 0.75, 1]} style={StyleSheet.absoluteFill} />
       </View>
       <View style={styles.bandText}>
         <AppText style={styles.bandTitle}>{title.toUpperCase()}</AppText>
@@ -216,6 +224,8 @@ const styles = StyleSheet.create({
   title: { color: palette.white, fontWeight: '900', letterSpacing: -1 },
   band: { justifyContent: 'center', overflow: 'hidden' },
   bandImage: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '68%' },
+  bandWide: { justifyContent: 'flex-end', paddingBottom: spacing.xl },
+  bandImageWide: { left: 0, width: '100%' },
   bandText: { paddingHorizontal: spacing.xl, gap: spacing.sm },
   bandTitle: { color: palette.white, fontSize: 30, lineHeight: 31, fontWeight: '900', letterSpacing: -0.3 },
   bandFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

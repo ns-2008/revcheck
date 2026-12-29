@@ -52,6 +52,8 @@ export interface CarSceneProps {
 export const CAR_CAMERA = { position: [0, 1.6, 9] as [number, number, number], fov: 30, near: 0.1, far: 60 };
 /** On short or wide screens, frame the car as if the screen were this shape, so it clears the text. */
 const WIDEST = 0.5;
+/** On laptops the text is on the left, so the car is drawn larger and moved to the right by this share of the width. */
+const WIDE_SHIFT = 0.19;
 
 export function CarScene({ controls, connect, onReady }: CarSceneProps) {
   const get = useThree((s) => s.get);
@@ -103,8 +105,15 @@ export function CarScene({ controls, connect, onReady }: CarSceneProps) {
     stand.current?.position.set(-shot.at[0], -shot.at[1], -shot.at[2]);
 
     const camera = state.camera as PerspectiveCamera;
-    const distance = fitDistance(shot.halfWidth, 0, camera.fov, Math.min(state.viewport.aspect, WIDEST));
-    const look = -shot.rise * shot.halfWidth;
+    const { width, height } = state.size;
+    const wide = width > height * 1.1;
+    // Taken apart, the car is taller than it is wide, so it needs more room above and below.
+    const frame = wide ? Math.min((width / height) * 0.56, MathUtils.lerp(0.98, 0.66, shot.explode)) : Math.min(width / height, WIDEST);
+    const distance = fitDistance(shot.halfWidth, 0, camera.fov, frame);
+    const look = shot.halfWidth * (wide ? 0.1 * shot.explode - 0.12 * shot.rise : -shot.rise);
+    if (wide && (camera.view?.fullWidth !== width || camera.view?.fullHeight !== height)) {
+      camera.setViewOffset(width, height, -width * WIDE_SHIFT, 0, width, height);
+    } else if (!wide && camera.view?.enabled) camera.clearViewOffset();
     camera.position.set(0, look + distance * shot.tilt, distance * Math.sqrt(1 - shot.tilt * shot.tilt));
     camera.lookAt(0, look, 0);
 

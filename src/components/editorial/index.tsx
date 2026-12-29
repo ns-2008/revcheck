@@ -1,12 +1,13 @@
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
 import { AppText } from '@/components/ui';
+import { CONTENT, useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 import { BigTitle, Parallax, Press, ScrollPage } from './motion';
@@ -29,6 +30,24 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
+/** On wide screens, puts its children side by side. On phones they simply follow each other. */
+export function Columns({ children }: { children: ReactNode }) {
+  const wide = useWide();
+  if (!wide) return children;
+  return (
+    <View style={styles.columns}>
+      {Children.toArray(children).map((child, i) => (
+        <View key={i} style={styles.column}>
+          {child}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** For the content of simple pages: one comfortable column in the middle of a wide screen. */
+export const readable: ViewStyle = { width: '100%', maxWidth: 680, alignSelf: 'center' };
+
 /** Screen title. With a photo or other hero it becomes a full-bleed header that drifts and fades as you scroll. */
 export function PageHeader({
   overline,
@@ -47,25 +66,27 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const text = (
-    <View style={styles.headerText}>
+    <View style={[styles.headerText, wide && styles.headerWide]}>
       {overline ? (
         <AppText variant="overline" tone="secondary">
           {overline}
         </AppText>
       ) : null}
       <BigTitle>{title}</BigTitle>
-      {children}
+      <View style={[styles.headerRest, wide && styles.headerRestWide]}>{children}</View>
     </View>
   );
-  const wordmark = (
+  // Wide screens have the name in the menu.
+  const wordmark = wide ? null : (
     <AppText variant="overline" color={palette.white} style={[styles.wordmark, { top: insets.top + spacing.md }]}>
       REVCHECK
     </AppText>
   );
   if (!photo && !hero) {
     return (
-      <View style={{ paddingTop: insets.top + 60 }}>
+      <View style={{ paddingTop: wide ? spacing.xxxl : insets.top + 60 }}>
         {wordmark}
         {text}
       </View>
@@ -80,9 +101,18 @@ export function PageHeader({
         )}
         <LinearGradient colors={['rgba(0,0,0,0.75)', 'rgba(0,0,0,0)']} style={styles.fadeTop} pointerEvents="none" />
         <LinearGradient colors={['rgba(0,0,0,0)', palette.black]} style={styles.fadeBottom} pointerEvents="none" />
+        {wide ? (
+          <LinearGradient
+            colors={['rgba(0,0,0,0.85)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.fadeSide}
+            pointerEvents="none"
+          />
+        ) : null}
       </Parallax>
       {wordmark}
-      <View style={styles.overlap}>{text}</View>
+      <View style={wide ? { marginTop: -height * 0.62 } : styles.overlap}>{text}</View>
     </View>
   );
 }
@@ -235,7 +265,13 @@ const styles = StyleSheet.create({
 
   wordmark: { position: 'absolute', left: 0, right: 0, textAlign: 'center', letterSpacing: 8, fontSize: 12 },
   headerText: { paddingHorizontal: H, gap: spacing.md },
+  headerWide: { width: '100%', maxWidth: CONTENT, alignSelf: 'center' },
+  headerRest: { gap: spacing.md },
+  headerRestWide: { maxWidth: 440 },
+  columns: { flexDirection: 'row', gap: spacing.xl, width: '100%', maxWidth: CONTENT, alignSelf: 'center', alignItems: 'flex-start' },
+  column: { flex: 1 },
   overlap: { marginTop: -spacing.xxxl * 1.6 },
+  fadeSide: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '62%' },
   fadeTop: { position: 'absolute', left: 0, right: 0, top: 0, height: 120 },
   fadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
 

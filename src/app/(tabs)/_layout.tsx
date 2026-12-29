@@ -1,10 +1,13 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
+import { TopNav } from '@/components/revcheck/TopNav';
+import { useWide } from '@/hooks/useWide';
 import { palette } from '@/theme/tokens';
 
 const tabs: { name: string; title: string; ios: SFSymbol; android: AndroidSymbol }[] = [
@@ -17,12 +20,16 @@ const tabs: { name: string; title: string; ios: SFSymbol; android: AndroidSymbol
 
 export default function TabsLayout() {
   const still = useReducedMotion();
+  const wide = useWide();
+  const insets = useSafeAreaInsets();
   return (
     <>
       <StatusBar style="light" />
       <Tabs
+        tabBar={wide ? (props) => <TopNav {...props} /> : undefined}
         screenOptions={{
           headerShown: false,
+          tabBarPosition: wide ? 'top' : 'bottom',
           animation: still ? 'none' : 'shift',
           tabBarActiveTintColor: palette.white,
           tabBarInactiveTintColor: palette.textMuted,
@@ -30,8 +37,10 @@ export default function TabsLayout() {
             backgroundColor: palette.black,
             borderTopColor: palette.border,
             borderTopWidth: StyleSheet.hairlineWidth,
+            // The default height fits iOS text; Android and browsers cut the labels off.
+            ...(Platform.OS === 'ios' ? null : { height: 60 + insets.bottom, paddingTop: 4 }),
           },
-          tabBarLabelStyle: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6 },
+          tabBarLabelStyle: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, lineHeight: 14 },
           sceneStyle: { backgroundColor: palette.bg },
         }}>
         {tabs.map((t) => (

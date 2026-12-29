@@ -24,6 +24,7 @@ import { CAR_PARTS, carPart, stepPart, type CarPartId } from '@/components/three
 import { CarStage, type StageStatus } from '@/components/three/CarStage';
 import { EXPLORE, SHOTS } from '@/components/three/carStory';
 import { AppText, Button } from '@/components/ui';
+import { CONTENT, TOP_NAV, useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 /** Approximate height of the tab bar, used until the page is measured. */
@@ -42,10 +43,13 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const k = useReducedMotion() ? 0 : 1;
-  const [page, setPage] = useState({ width: window.width, height: window.height - TAB_BAR });
+  const wide = useWide();
+  const [page, setPage] = useState({ width: window.width, height: window.height - (wide ? TOP_NAV : TAB_BAR) });
   const H = page.height;
   // Titles shrink on small phones, so words never break and the car stays visible.
-  const fit = Math.min(1, page.width / 375, H / 700);
+  const fit = wide
+    ? Math.min(1.5, page.width / 800, H / 560)
+    : Math.min(page.width >= 600 ? 1.5 : 1, page.width / 375, H / 700);
 
   const controls = useRef<CarControls>({ progress: 0, yaw: 0, pitch: 0, speed: k ? 2.2 : 0, selected: null });
   const scene = useRef<CarApi | null>(null);
@@ -86,7 +90,8 @@ export default function Home() {
   };
   const tapAt = (x: number, y: number) => {
     if (chapter !== EXPLORE) return;
-    const hit = scene.current?.pick((x / page.width) * 2 - 1, 1 - (y / H) * 2) ?? null;
+    const below = wide ? y - TOP_NAV - insets.top : y;
+    const hit = scene.current?.pick((x / page.width) * 2 - 1, 1 - (below / H) * 2) ?? null;
     select(hit === selected ? null : hit);
   };
 
@@ -154,18 +159,20 @@ export default function Home() {
   }));
 
   const part = selected ? carPart(selected) : null;
-  const shared = { scrollY, H, k };
+  const shared = { scrollY, H, k, wide };
 
   return (
     <View style={styles.page} onLayout={(e) => setPage(e.nativeEvent.layout)}>
       {/* Fixed behind everything: the car, then soft shade where text sits. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <CarStage controls={controls} connect={connect} reduceMotion={k === 0} status={status} onStatus={setStatus} />
-        <LinearGradient colors={['rgba(0,0,0,0.9)', 'rgba(0,0,0,0)']} style={styles.shadeTop} />
-        <Animated.View style={[styles.shadeBottom, shadeStyle]}>
+        {wide ? null : <LinearGradient colors={['rgba(0,0,0,0.9)', 'rgba(0,0,0,0)']} style={styles.shadeTop} />}
+        <Animated.View style={[wide ? styles.shadeSide : styles.shadeBottom, shadeStyle]}>
           <LinearGradient
-            colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.82)', '#000']}
-            locations={[0, 0.42, 1]}
+            colors={wide ? ['#000', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] : ['rgba(0,0,0,0)', 'rgba(0,0,0,0.82)', '#000']}
+            locations={[0, wide ? 0.5 : 0.42, 1]}
+            start={{ x: wide ? 0 : 0.5, y: 0 }}
+            end={{ x: wide ? 1 : 0.5, y: wide ? 0 : 1 }}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
@@ -175,7 +182,7 @@ export default function Home() {
         <GestureDetector gesture={Gesture.Exclusive(pan, tap)} touchAction="pan-y">
           <View testID="story">
             <Chapter {...shared} index={0} place="split" inset={insets.top}>
-              <AppText style={[styles.hero, { fontSize: 62 * fit, lineHeight: 60 * fit }]} accessibilityRole="header">
+              <AppText style={[styles.hero, wide && styles.heroWide, { fontSize: 62 * fit, lineHeight: 60 * fit }]} accessibilityRole="header">
                 {'KNOW\nYOUR\nMACHINE'}
               </AppText>
               <View style={styles.action}>
@@ -238,7 +245,7 @@ export default function Home() {
         </GestureDetector>
       </Animated.ScrollView>
 
-      <View style={[styles.wordmark, { top: insets.top + spacing.md }]} pointerEvents="none">
+      <View style={[styles.wordmark, wide && styles.hidden, { top: insets.top + spacing.md }]} pointerEvents="none">
         <AppText variant="overline" color={palette.white} style={styles.wordmarkText}>
           REVCHECK
         </AppText>
@@ -258,6 +265,8 @@ interface Scroll {
   H: number;
   /** 0 when the user prefers reduced motion. */
   k: number;
+  /** Text on the left and the car on the right, instead of one above the other. */
+  wide: boolean;
 }
 
 /** One screen of the story. Its text rises in, rests, then lifts away. */
@@ -265,6 +274,7 @@ function Chapter({
   scrollY,
   H,
   k,
+  wide,
   index,
   last = false,
   place = 'low',
@@ -284,10 +294,10 @@ function Chapter({
       <Animated.View
         style={[
           styles.chapter,
-          place === 'split' ? { justifyContent: 'space-between', paddingTop: inset + 76 } : styles.low,
+          wide ? styles.chapterWide : place === 'split' ? { justifyContent: 'space-between', paddingTop: inset + 76 } : styles.low,
           style,
         ]}>
-        {children}
+        {wide ? <View style={styles.beside}>{children}</View> : children}
       </Animated.View>
     </View>
   );
@@ -319,6 +329,12 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: palette.black },
   shadeTop: { position: 'absolute', top: 0, left: 0, right: 0, height: '26%' },
   shadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '56%' },
+  shadeSide: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '62%' },
+  hidden: { display: 'none' },
+  // Wider than its column, so the longest word never breaks.
+  heroWide: { width: 640 },
+  chapterWide: { justifyContent: 'center', width: '100%', maxWidth: CONTENT, alignSelf: 'center', paddingBottom: 0 },
+  beside: { width: '44%', maxWidth: 440, gap: spacing.xl },
   wordmark: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   wordmarkText: { letterSpacing: 8, fontSize: 12 },
   ticks: { position: 'absolute', right: 10, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', gap: 8 },

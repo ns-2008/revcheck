@@ -6,9 +6,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { CarCanvas } from '@/components/three/CarCanvas';
 import type { CarApi, CarControls } from '@/components/three/CarModel';
+import { useWide } from '@/hooks/useWide';
+import { mayStart3D, started3D } from '@/lib/gpuGuard';
 
 /** A still of this same model, rendered by the app itself. */
 const POSTER = require('@/assets/images/car-poster.png');
+const POSTER_WIDE = require('@/assets/images/car-poster-wide.jpg');
 
 /** Give the page time to appear before starting the 3D. */
 const START_DELAY_MS = 250;
@@ -65,11 +68,26 @@ export function CarStage({
   const [started, setStarted] = useState(false);
   const poster = useSharedValue(1);
   const awake = focused && active;
+  const wide = useWide();
 
   useEffect(() => {
-    const t = setTimeout(() => setStarted(true), START_DELAY_MS);
-    return () => clearTimeout(t);
-  }, []);
+    let gone = false;
+    const t = setTimeout(async () => {
+      const ok = await mayStart3D();
+      if (gone) return;
+      if (ok) setStarted(true);
+      else onStatus('failed');
+    }, START_DELAY_MS);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [onStatus]);
+
+  // Either way, the 3D got through starting without closing the app.
+  useEffect(() => {
+    if (started && status !== 'loading') started3D();
+  }, [started, status]);
 
   useEffect(() => {
     if (!started || !awake || status !== 'loading') return undefined;
@@ -89,11 +107,11 @@ export function CarStage({
     <View style={StyleSheet.absoluteFill}>
       {started ? (
         <RenderGuard onError={() => onStatus('failed')}>
-          <CarCanvas controls={controls} connect={connect} frameloop={frameloop} onReady={() => onStatus('ready')} />
+          <CarCanvas controls={controls} connect={connect} frameloop={frameloop} onReady={() => onStatus('ready')} onFail={() => onStatus('failed')} />
         </RenderGuard>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, styles.poster, posterStyle]} pointerEvents="none">
-        <Image source={POSTER} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={wide ? POSTER_WIDE : POSTER} style={StyleSheet.absoluteFill} contentFit="cover" />
       </Animated.View>
     </View>
   );

@@ -3,13 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { H, Row, Rows, SectionLabel } from '@/components/editorial';
+import { H, Row, Rows, SectionLabel, readable } from '@/components/editorial';
 import { HelpPanel } from '@/components/revcheck/HelpPanel';
 import { MechanicMap } from '@/components/revcheck/MechanicMap';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText, Button, Chips, SeverityChip, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { resultSeverity, resultSeverityLabel, resultSource } from '@/data/diagnostics';
+import { useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 /**
@@ -23,7 +24,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
   return (
     <View style={styles.page}>
       <SubScreenHeader title={title} subtitle={subtitle} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
+      <ScrollView contentContainerStyle={[readable, styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         {children}
       </ScrollView>
     </View>
@@ -242,6 +243,7 @@ export function PricesScreen() {
 /** Map on top, request panel below. Opening it books nothing. */
 export function DispatchScreen({ towing = false }: { towing?: boolean }) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const c = useRevCheck();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const idle = c.help.phase === 'idle';
@@ -250,28 +252,30 @@ export function DispatchScreen({ towing = false }: { towing?: boolean }) {
   return (
     <View style={styles.page}>
       <SubScreenHeader title={towing ? 'Flat tyre or towing' : 'Mechanics near you'} />
-      <View style={styles.map}>
-        <MechanicMap
-          mechanics={c.mechanics}
-          selectedMechanicId={idle ? (pickedId ?? '') : c.help.phase === 'searching' ? '' : c.selectedMechanicId}
-          onSelectMechanic={(id) => {
-            if (idle) setPickedId(id);
-          }}
-          userPin={c.userPin}
-          onMoveUserPin={c.setUserPin}
-          mode={c.help.phase === 'booked' ? 'dispatch' : 'browse'}
-          dispatchProgress={c.dispatchProgress}
-          etaSecondsRemaining={c.etaSecondsRemaining}
-          vehicleType={c.vehicleType}
-          onChangeVehicleType={c.setVehicleType}
-        />
-      </View>
-      <View style={[styles.dispatch, { paddingBottom: insets.bottom + spacing.lg }]}>
-        <HelpPanel
-          picked={picked}
-          title={towing ? 'Tyre or tow?' : 'Need a mechanic?'}
-          label={towing ? 'Flat tyre or towing' : 'Roadside help'}
-        />
+      <View style={[styles.split, wide && styles.splitWide]}>
+        <View style={styles.map}>
+          <MechanicMap
+            mechanics={c.mechanics}
+            selectedMechanicId={idle ? (pickedId ?? '') : c.help.phase === 'searching' ? '' : c.selectedMechanicId}
+            onSelectMechanic={(id) => {
+              if (idle) setPickedId(id);
+            }}
+            userPin={c.userPin}
+            onMoveUserPin={c.setUserPin}
+            mode={c.help.phase === 'booked' ? 'dispatch' : 'browse'}
+            dispatchProgress={c.dispatchProgress}
+            etaSecondsRemaining={c.etaSecondsRemaining}
+            vehicleType={c.vehicleType}
+            onChangeVehicleType={c.setVehicleType}
+          />
+        </View>
+        <View style={[styles.dispatch, wide && styles.dispatchWide, { paddingBottom: insets.bottom + spacing.lg }]}>
+          <HelpPanel
+            picked={picked}
+            title={towing ? 'Tyre or tow?' : 'Need a mechanic?'}
+            label={towing ? 'Flat tyre or towing' : 'Roadside help'}
+          />
+        </View>
       </View>
     </View>
   );
@@ -286,6 +290,9 @@ const styles = StyleSheet.create({
   title: { color: palette.white, fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: 1 },
   badges: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   demoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  split: { flex: 1 },
+  splitWide: { flexDirection: 'row' },
   map: { flex: 1, minHeight: 200 },
   dispatch: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, backgroundColor: palette.black },
+  dispatchWide: { width: 420, justifyContent: 'center', borderTopWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: palette.border },
 });

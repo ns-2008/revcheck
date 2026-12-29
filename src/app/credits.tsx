@@ -1,8 +1,7 @@
-import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { H, Row, Rows, SectionLabel } from '@/components/editorial';
+import { H, Row, Rows, SectionLabel, readable } from '@/components/editorial';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText } from '@/components/ui';
 import { MEDIA_CREDITS } from '@/data/credits';
@@ -14,8 +13,8 @@ export default function Credits() {
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title="Image credits & licences" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <SubScreenHeader title="Image credits & licences" />
+      <ScrollView contentContainerStyle={[readable, styles.content]}>
         <SectionLabel>{`Photographs · ${MEDIA_CREDITS.length}`}</SectionLabel>
         <Rows>
           {MEDIA_CREDITS.map((c, i) => (

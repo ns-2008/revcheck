@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { H, Page, PageHeader, Press, Rise, Row, Rows, SectionLabel } from '@/components/editorial';
+import { Columns, H, Page, PageHeader, Press, Rise, Row, Rows, SectionLabel } from '@/components/editorial';
 import { AppText, Button, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
+import { useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 // Sten Rademaker / Unsplash (credited in Profile → Image credits).
@@ -21,12 +22,13 @@ const SERVICES: { title: string; subtitle: string; route: Href; ios: SFSymbol; a
 /** Mechanics: the map first, then who is on it. All listings are sample data. */
 export default function Mechanics() {
   const { height } = useWindowDimensions();
+  const wide = useWide();
   const { mechanics } = useRevCheck();
   const nearest = [...mechanics].sort((a, b) => a.etaMinutes - b.etaMinutes);
 
   return (
     <Page>
-      <PageHeader title={'Find a\nmechanic'} photo={WORKSHOP} photoHeight={Math.round(height * 0.5)}>
+      <PageHeader title={'Find a\nmechanic'} photo={WORKSHOP} photoHeight={Math.round(height * (wide ? 0.72 : 0.5))}>
         <Rise delay={250} style={styles.action}>
           <Button label="Open the map" size="lg" onPress={() => router.push('/map')} fullWidth />
           <View style={styles.badgeRow}>
@@ -38,53 +40,55 @@ export default function Mechanics() {
         </Rise>
       </PageHeader>
 
-      <Rise style={styles.section}>
-        <SectionLabel>Nearest first</SectionLabel>
-        <View style={styles.list}>
-          {nearest.map((m, i) => (
-            <Press
-              key={m.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${m.name}, ${m.specialty}, about ${m.etaMinutes} minutes away. Sample listing, unverified.`}
-              onPress={() => router.push({ pathname: '/mechanic/[id]', params: { id: m.id } })}
-              style={[styles.mechanic, i > 0 && styles.rowBorder]}>
-              <View style={styles.eta}>
-                <AppText style={styles.etaValue}>{m.etaMinutes}</AppText>
-                <AppText variant="caption" tone="muted">
-                  min
+      <Columns>
+        <Rise style={styles.section}>
+          <SectionLabel>Nearest first</SectionLabel>
+          <View style={styles.list}>
+            {nearest.map((m, i) => (
+              <Press
+                key={m.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${m.name}, ${m.specialty}, about ${m.etaMinutes} minutes away. Sample listing, unverified.`}
+                onPress={() => router.push({ pathname: '/mechanic/[id]', params: { id: m.id } })}
+                style={[styles.mechanic, i > 0 && styles.rowBorder]}>
+                <View style={styles.eta}>
+                  <AppText style={styles.etaValue}>{m.etaMinutes}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    min
+                  </AppText>
+                </View>
+                <View style={styles.flex}>
+                  <AppText style={styles.name} numberOfLines={1}>
+                    {m.name}
+                  </AppText>
+                  <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                    {m.specialty}
+                  </AppText>
+                </View>
+                <AppText variant="caption" tone="secondary">
+                  ★ {m.rating}
                 </AppText>
-              </View>
-              <View style={styles.flex}>
-                <AppText style={styles.name} numberOfLines={1}>
-                  {m.name}
-                </AppText>
-                <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                  {m.specialty}
-                </AppText>
-              </View>
-              <AppText variant="caption" tone="secondary">
-                ★ {m.rating}
-              </AppText>
-            </Press>
-          ))}
-        </View>
-      </Rise>
+              </Press>
+            ))}
+          </View>
+        </Rise>
 
-      <Rise style={styles.section}>
-        <SectionLabel>Something specific</SectionLabel>
-        <Rows>
-          {SERVICES.map((s, i) => (
-            <Row
-              key={s.title}
-              first={i === 0}
-              title={s.title}
-              subtitle={s.subtitle}
-              icon={{ ios: s.ios, android: s.android }}
-              onPress={() => router.push(s.route)}
-            />
-          ))}
-        </Rows>
-      </Rise>
+        <Rise style={styles.section}>
+          <SectionLabel>Something specific</SectionLabel>
+          <Rows>
+            {SERVICES.map((s, i) => (
+              <Row
+                key={s.title}
+                first={i === 0}
+                title={s.title}
+                subtitle={s.subtitle}
+                icon={{ ios: s.ios, android: s.android }}
+                onPress={() => router.push(s.route)}
+              />
+            ))}
+          </Rows>
+        </Rise>
+      </Columns>
     </Page>
   );
 }

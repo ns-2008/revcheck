@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { readable } from '@/components/editorial';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText, Badge, Button, Card } from '@/components/ui';
 import { palette, spacing } from '@/theme/tokens';
@@ -12,8 +13,8 @@ import { palette, spacing } from '@/theme/tokens';
 export default function ObdScreen() {
   return (
     <View style={styles.page}>
-      <SubScreenHeader title="Fault codes" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <SubScreenHeader title="Fault codes" />
+      <ScrollView contentContainerStyle={[readable, styles.content]}>
         <View style={styles.status}>
           <View style={styles.dot} />
           <AppText variant="bodyStrong">No adapter connected</AppText>

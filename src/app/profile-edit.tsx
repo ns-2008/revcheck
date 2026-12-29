@@ -1,11 +1,12 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { readable } from '@/components/editorial';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText, Button, Field } from '@/components/ui';
 import { useProfile, type UserProfile } from '@/context/ProfileContext';
+import { goBack } from '@/lib/goBack';
 import { palette, spacing } from '@/theme/tokens';
 
 function validate(p: UserProfile): Partial<Record<keyof UserProfile, string>> {
@@ -36,7 +37,7 @@ export default function ProfileEdit() {
         email: draft.email.trim().toLowerCase(),
         city: draft.city.trim(),
       });
-      router.back();
+      goBack();
     } catch {
       setError("Couldn't save your details. Please try again.");
     } finally {
@@ -46,8 +47,8 @@ export default function ProfileEdit() {
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title="Edit profile" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled">
+      <SubScreenHeader title="Edit profile" />
+      <ScrollView contentContainerStyle={[readable, styles.content, { paddingBottom: insets.bottom + spacing.xxl }]} keyboardShouldPersistTaps="handled">
         <Field label="Full name" value={draft.name} onChangeText={set('name')} autoComplete="name" textContentType="name" error={errors.name} />
         <Field label="Phone" value={draft.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" error={errors.phone} />
         <Field label="Email" value={draft.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" error={errors.email} />

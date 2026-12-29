@@ -9,6 +9,7 @@ import { RevIcon } from '@/components/revcheck/Icon';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { TriageArt } from '@/components/revcheck/TriageArt';
 import { AppText } from '@/components/ui';
+import { CONTENT, useWide } from '@/hooks/useWide';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { nextQuestion, QUESTIONS, triageResult, type Answers } from '@/lib/triage';
 import { palette, spacing } from '@/theme/tokens';
@@ -17,7 +18,9 @@ import { palette, spacing } from '@/theme/tokens';
 export function TriageScreen() {
   const insets = useSafeAreaInsets();
   // The answers matter more than the picture, so short screens leave it out.
-  const roomForArt = useWindowDimensions().height >= 700;
+  const wide = useWide();
+  const { height } = useWindowDimensions();
+  const roomForArt = height >= (wide ? 420 : 700);
   const { recordDiagnostic } = useRevCheck();
   const [answers, setAnswers] = useState<Answers>({});
   // Stays on the last question while the result opens.
@@ -51,15 +54,18 @@ export function TriageScreen() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: insets.bottom + spacing.xl }]} showsVerticalScrollIndicator={false}>
         {roomForArt ? (
           <Animated.View key={`art-${question.id}`} entering={FadeIn.duration(500)} style={styles.art}>
-            <TriageArt id={question.id} />
+            <View style={wide && styles.artWide}>
+              <TriageArt id={question.id} />
+            </View>
           </Animated.View>
         ) : null}
 
+        <View style={[styles.side, wide && styles.sideWide]}>
         <View key={`title-${question.id}`} style={styles.question}>
-          <BigTitle max={46}>{question.title}</BigTitle>
+          <BigTitle max={wide ? 64 : 46}>{question.title}</BigTitle>
           <AppText variant="body" tone="secondary" style={styles.hint}>
             {question.hint}
           </AppText>
@@ -84,6 +90,7 @@ export function TriageScreen() {
             </Animated.View>
           ))}
         </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -105,7 +112,11 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 3, backgroundColor: palette.surfaceHigh },
   fill: { height: 3, backgroundColor: palette.white },
   content: { flexGrow: 1, justifyContent: 'space-between', paddingTop: spacing.lg, gap: spacing.lg },
-  art: { flexGrow: 1, justifyContent: 'center' },
+  contentWide: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: CONTENT, alignSelf: 'center' },
+  side: { gap: spacing.lg },
+  sideWide: { flex: 1.2 },
+  artWide: { transform: [{ scale: 1.5 }] },
+  art: { flex: 1, justifyContent: 'center' },
   question: { paddingHorizontal: H, gap: spacing.sm },
   hint: { fontSize: 16, lineHeight: 23 },
   options: { paddingHorizontal: H },

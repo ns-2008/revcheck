@@ -1,10 +1,10 @@
-import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioStream, type AudioStreamBuffer } from 'expo-audio';
+import type { AudioStreamBuffer } from 'expo-audio';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { H, Row, Rows, SectionLabel } from '@/components/editorial';
+import { H, Row, Rows, SectionLabel, readable } from '@/components/editorial';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText, Button, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
@@ -16,12 +16,16 @@ import {
   STEADINESS_TEXT,
   type EngineAnalysis,
 } from '@/lib/audio/engineAnalysis';
+import { requestMicrophone, setAudioModeAsync, useAudioStream } from '@/lib/audio/microphone';
+import { goBack } from '@/lib/goBack';
 import { palette, spacing } from '@/theme/tokens';
 
 const CYLINDERS = [2, 3, 4, 5, 6, 8];
 const BAND_COUNT = 32;
 const FLOOR_DB = -110;
 const CEIL_DB = -30;
+
+const web = Platform.OS === 'web';
 
 type Phase = 'idle' | 'recording' | 'analysing' | 'done' | 'denied' | 'error';
 
@@ -144,12 +148,11 @@ export function EngineSoundScreen() {
   const start = async () => {
     setError('');
     setAnalysis(null);
-    const perm = await requestRecordingPermissionsAsync();
-    if (!perm.granted) {
-      setPhase('denied');
-      return;
-    }
     try {
+      if (!(await requestMicrophone())) {
+        setPhase('denied');
+        return;
+      }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       chunks.current = [];
       total.current = 0;
@@ -179,7 +182,7 @@ export function EngineSoundScreen() {
   const save = () => {
     if (!analysis) return;
     recordDiagnostic(toDiagnostic(analysis, cylinders));
-    router.back();
+    goBack();
   };
 
   const runDemo = (d: DiagnosticResult) => {
@@ -191,12 +194,12 @@ export function EngineSoundScreen() {
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title="Engine sound" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
+      <SubScreenHeader title="Engine sound" />
+      <ScrollView contentContainerStyle={[readable, styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         <View style={styles.inset}>
           <AppText variant="body" tone="secondary">
             Start the engine and let it idle. Hold the phone 20–30 cm from the open engine bay, away from the fan.
-            RevCheck records {RECORD_SECONDS} seconds and measures the sound on this phone.
+            RevCheck records {RECORD_SECONDS} seconds and measures the sound on this device.
           </AppText>
         </View>
 
@@ -248,9 +251,13 @@ export function EngineSoundScreen() {
             <View style={styles.gap}>
               <AppText variant="bodyStrong">Microphone access needed</AppText>
               <AppText variant="caption" tone="muted">
-                Allow microphone access in Settings to record the engine.
+                {web ? 'Allow the microphone for this website in your browser, then try again.' : 'Allow microphone access in Settings to record the engine.'}
               </AppText>
-              <Button label="Open settings" variant="outline" onPress={() => void Linking.openSettings()} />
+              <Button
+                label={web ? 'Try again' : 'Open settings'}
+                variant="outline"
+                onPress={() => void (web ? start() : Linking.openSettings())}
+              />
             </View>
           ) : isRecording ? (
             <Button label="Stop early" variant="outline" onPress={finish} fullWidth />

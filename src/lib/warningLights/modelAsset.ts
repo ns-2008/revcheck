@@ -7,6 +7,10 @@
  *
  *   require('@/assets/models/warning_lights.tflite')
  *
+ * Also remove `react-native-fast-tflite` and `react-native-nitro-modules` from
+ * `expo.autolinking` in package.json and add the `react-native-fast-tflite` plugin
+ * back to app.json. Both are left out of builds while there is no model to run.
+ *
  * Until then the scanner says the model is not installed. It never guesses.
  */
 export const MODEL_ASSET: number | null = null;

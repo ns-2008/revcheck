@@ -1,13 +1,14 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { readable } from '@/components/editorial';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
 import { AppText, Button, Field } from '@/components/ui';
 import { useProfile } from '@/context/ProfileContext';
 import type { VehicleType } from '@/data/revcheck';
 import { VEHICLE_CATALOGUE } from '@/data/vehicles';
+import { goBack } from '@/lib/goBack';
 import { palette, radius, spacing } from '@/theme/tokens';
 
 /** Make & model selector, plus optional year and registration. */
@@ -28,7 +29,7 @@ export default function VehicleScreen() {
     setSaving(true);
     try {
       await saveVehicle({ modelId, year, registration: registration.trim().toUpperCase() });
-      router.back();
+      goBack();
     } finally {
       setSaving(false);
     }
@@ -36,8 +37,8 @@ export default function VehicleScreen() {
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title="Your vehicle" onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}>
+      <SubScreenHeader title="Your vehicle" />
+      <ScrollView contentContainerStyle={[readable, styles.content, { paddingBottom: insets.bottom + 120 }]}>
         <View style={styles.segment} accessibilityRole="radiogroup">
           {(['car', 'bike'] as const).map((k) => (
             <Pressable
@@ -87,7 +88,9 @@ export default function VehicleScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
-        <Button label="Save vehicle" onPress={() => void save()} loading={saving} disabled={!yearValid} fullWidth size="lg" />
+        <View style={readable}>
+          <Button label="Save vehicle" onPress={() => void save()} loading={saving} disabled={!yearValid} fullWidth size="lg" />
+        </View>
       </View>
     </View>
   );

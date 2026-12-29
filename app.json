@@ -28,7 +28,7 @@
       "package": "com.neil_s08.revcheck"
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -68,8 +68,7 @@
             "enableMinifyInReleaseBuilds": false
           }
         }
-      ],
-      "react-native-fast-tflite"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

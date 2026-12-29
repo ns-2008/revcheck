@@ -70,5 +70,20 @@
       "/node_modules/@react-native/babel-preset/"
     ]
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "react-native-fast-tflite",
+        "react-native-nitro-modules"
+      ],
+      "android": {
+        "exclude": [
+          "react-native-fast-tflite",
+          "react-native-nitro-modules",
+          "react-native-maps"
+        ]
+      }
+    }
+  }
 }

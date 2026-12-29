@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
-import { H, Page, PageHeader, Rise, Row, Rows } from '@/components/editorial';
+import { Columns, H, Page, PageHeader, Rise, Row, Rows } from '@/components/editorial';
 import { VehicleHero } from '@/components/revcheck/VehicleHero';
 import { AppText, Button } from '@/components/ui';
 import { useProfile } from '@/context/ProfileContext';
 import { useRevCheck } from '@/context/RevCheckContext';
+import { useWide } from '@/hooks/useWide';
 import { spacing } from '@/theme/tokens';
 
 /** Profile: the car first, then the few things you can change. */
@@ -18,7 +19,8 @@ export default function Profile() {
   const [confirmClear, setConfirmClear] = useState(false);
   const saved = activityLog.length;
   // The photo is 4:3, so a little over that shape shows the whole car.
-  const photoHeight = Math.round(Math.min(height * 0.42, width * 0.86));
+  const wide = useWide();
+  const photoHeight = Math.round(wide ? height * 0.72 : Math.min(height * 0.42, width * 0.86));
 
   return (
     <Page>
@@ -35,6 +37,7 @@ export default function Profile() {
         </Rise>
       </PageHeader>
 
+      <Columns>
       <Rise style={styles.section}>
         <Rows>
           <Row
@@ -65,12 +68,13 @@ export default function Profile() {
           />
         </Rows>
         <AppText variant="caption" tone="muted" style={styles.note}>
-          Your details stay on this phone. RevCheck {Constants.expoConfig?.version ?? ''}
+          Your details stay on this device. RevCheck {Constants.expoConfig?.version ?? ''}
         </AppText>
         <AppText variant="caption" tone="muted" style={styles.note}>
           Ferrari and GTC4Lusso are trademarks of Ferrari S.p.A. RevCheck is not affiliated with or endorsed by Ferrari.
         </AppText>
       </Rise>
+      </Columns>
     </Page>
   );
 }

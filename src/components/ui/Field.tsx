@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   input: {
     color: palette.text,
-    fontSize: 15,
+    fontSize: 16,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,

@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions, type FlashMode } from 'expo-camera';
+import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
@@ -16,8 +17,10 @@ import {
   type Availability,
   type Classification,
 } from '@/lib/warningLights/classifier';
+import { modestPictureSize } from '@/lib/warningLights/photo';
 import { COLOUR_MEANING, readLampColour, type LampReading } from '@/lib/warningLights/lampColour';
 import { lightResult, matchedResult, symbolChoices } from '@/lib/warningLights/symbolMatch';
+import { CONTENT, useWide } from '@/hooks/useWide';
 import { palette, spacing } from '@/theme/tokens';
 
 interface WarningLightModalProps {
@@ -49,8 +52,13 @@ function toDiagnostic(cls: WarningLightClass, probability: number): DiagnosticRe
  *  2. names the symbol with an on-device model, when one is installed;
  *  3. otherwise asks the driver to match it to a list, and says who matched it.
  */
+const web = Platform.OS === 'web';
+/** Browsers inside other apps often offer websites no camera at all. */
+const noCamera = web && typeof navigator !== 'undefined' && !navigator.mediaDevices?.getUserMedia;
+
 export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLightModalProps) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [flash, setFlash] = useState<FlashMode>('off');
@@ -59,8 +67,21 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const isWeb = Platform.OS === 'web';
+  const [pictureSize, setPictureSize] = useState<string>();
   const availability = recognitionAvailability();
+
+  // Phones with 50 MP or 200 MP cameras can run out of memory on a full-size
+  // photo, which closes the app. A 220 px symbol needs far less.
+  const onReady = async () => {
+    setReady(true);
+    if (Platform.OS !== 'android' || pictureSize) return;
+    try {
+      const size = modestPictureSize((await cameraRef.current?.getAvailablePictureSizesAsync()) ?? []);
+      if (size) setPictureSize(size);
+    } catch {
+      // The camera's own default still works.
+    }
+  };
 
   const capture = async () => {
     if (busy || !ready || !cameraRef.current) return;
@@ -128,22 +149,28 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
         <AppText variant="overline" color={palette.white}>
           WARNING LIGHT
         </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={flash === 'on' ? 'Turn flash off' : 'Turn flash on'}
-          onPress={() => setFlash((f) => (f === 'off' ? 'on' : 'off'))}
-          hitSlop={10}
-          style={styles.iconBtn}>
-          <RevIcon
-            ios={flash === 'on' ? 'bolt.fill' : 'bolt.slash.fill'}
-            android={flash === 'on' ? 'flash_on' : 'flash_off'}
-            size={17}
-            color={flash === 'on' ? palette.white : palette.textMuted}
-            fallbackGlyph="F"
-          />
-        </Pressable>
+        {web ? (
+          // Browsers cannot fire the flash.
+          <View style={styles.iconBtn} />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={flash === 'on' ? 'Turn flash off' : 'Turn flash on'}
+            onPress={() => setFlash((f) => (f === 'off' ? 'on' : 'off'))}
+            hitSlop={10}
+            style={styles.iconBtn}>
+            <RevIcon
+              ios={flash === 'on' ? 'bolt.fill' : 'bolt.slash.fill'}
+              android={flash === 'on' ? 'flash_on' : 'flash_off'}
+              size={17}
+              color={flash === 'on' ? palette.white : palette.textMuted}
+              fallbackGlyph="F"
+            />
+          </Pressable>
+        )}
       </View>
 
+      <View style={[styles.split, wide && styles.splitWide]}>
       <View
         style={styles.viewport}
         onLayout={(e) => setViewport({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
@@ -153,8 +180,9 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
             style={StyleSheet.absoluteFill}
             facing="back"
             flash={flash}
-            onCameraReady={() => setReady(true)}
-            onMountError={(e) => setOutcome({ status: 'error', message: e.message })}
+            pictureSize={pictureSize}
+            onCameraReady={() => void onReady()}
+            onMountError={(e) => setOutcome({ status: 'error', message: web ? 'No camera is available here. Find your symbol in the list below.' : e.message })}
           />
         ) : (
           <View style={styles.permission}>
@@ -167,9 +195,17 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
             />
             <AppText variant="h3">Camera access needed</AppText>
             <AppText variant="caption" tone="secondary" style={styles.center}>
-              RevCheck uses the camera to photograph a dashboard symbol. Photos stay on this phone.
+              RevCheck uses the camera to photograph a dashboard symbol. Photos stay on this device.
             </AppText>
-            {permission && !permission.canAskAgain ? (
+            {noCamera ? (
+              <AppText variant="caption" tone="muted" style={styles.center}>
+                This browser does not offer a camera. Open the page in Safari or Chrome, or find your symbol in the list.
+              </AppText>
+            ) : permission && !permission.canAskAgain && web ? (
+              <AppText variant="caption" tone="muted" style={styles.center}>
+                Your browser is blocking the camera. Allow it in the site settings, or find your symbol in the list.
+              </AppText>
+            ) : permission && !permission.canAskAgain ? (
               <Button label="Open settings" variant="outline" onPress={() => void Linking.openSettings()} />
             ) : (
               <Button label="Allow camera" variant="outline" onPress={() => void requestPermission()} />
@@ -181,7 +217,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
           <Image
             source={{ uri: photoUri }}
             style={StyleSheet.absoluteFill}
-            resizeMode="cover"
+            contentFit="cover"
             accessibilityLabel="The photo you just took"
           />
         ) : null}
@@ -202,8 +238,8 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
         ) : null}
       </View>
 
-      <ScrollView style={[styles.bottom, photoUri && styles.bottomTall]} contentContainerStyle={styles.bottomContent}>
-        <Status availability={availability} isWeb={isWeb} outcome={outcome} />
+      <ScrollView style={[styles.bottom, photoUri && styles.bottomTall, wide && styles.bottomWide]} contentContainerStyle={styles.bottomContent}>
+        <Status availability={availability} outcome={outcome} />
 
         <Button
           label={
@@ -216,7 +252,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
                   : 'Take photo'
           }
           onPress={() => (photoUri ? retake() : void capture())}
-          disabled={busy || !ready || isWeb}
+          disabled={busy || !ready}
           fullWidth
         />
 
@@ -249,6 +285,7 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
           ))}
         </View>
       </ScrollView>
+      </View>
     </View>
   );
 }
@@ -293,11 +330,9 @@ function SymbolPicker({
 
 function Status({
   availability,
-  isWeb,
   outcome,
 }: {
   availability: Availability;
-  isWeb: boolean;
   outcome: Outcome | null;
 }) {
   let title: string;
@@ -309,9 +344,6 @@ function Status({
   } else if (outcome?.status === 'photo') {
     title = 'No clear lamp colour';
     body = 'Get closer so one lit symbol fills the frame, or match the symbol below.';
-  } else if (isWeb) {
-    title = 'Camera works in the phone app';
-    body = 'Here you can still look up a symbol from the list below.';
   } else if (outcome?.status !== 'error' && availability !== 'ready') {
     title = 'Photograph the light';
     body = 'RevCheck reads its colour from the photo, then you match the symbol. Naming symbols automatically needs a trained model, which this version does not have.';
@@ -409,6 +441,9 @@ const styles = StyleSheet.create({
   },
   bottom: { flexGrow: 0, maxHeight: 300 },
   bottomTall: { maxHeight: 430 },
+  bottomWide: { width: 420, maxHeight: '100%' },
+  split: { flex: 1, gap: spacing.md },
+  splitWide: { flexDirection: 'row', gap: spacing.xl, width: '100%', maxWidth: CONTENT, alignSelf: 'center' },
   bottomContent: { gap: spacing.md },
   statusHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   pickerHead: { marginTop: spacing.xs, marginBottom: spacing.xs },
