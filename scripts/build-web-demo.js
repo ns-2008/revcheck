@@ -10,7 +10,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist');
 const URL = 'https://ns-2008.github.io/revcheck/';
-const about = 'A prototype app that helps you understand what your car is telling you. Try it in your browser.';
+const about = 'Car stopped in traffic? Strange warning light? RevCheck helps you work out what is going on. This is a prototype and some features are not functional yet, but you can try it in your browser.';
 
 execSync('npx expo export --platform web --output-dir dist', {
   cwd: root,
