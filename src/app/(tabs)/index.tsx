@@ -157,7 +157,6 @@ export default function Home() {
           </Animated.View>
         </View>
 
-        {/* ── Section 2: diagnostics, over the tail-light photograph ── */}
         {/* ── Section 2: engineering, real-time 3D ───────────────── */}
         <EngineSection scrollY={scrollY} top={heroH} height={height * SECTION_SCALE} screenH={height} k={k} />
 

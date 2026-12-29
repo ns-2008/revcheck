@@ -1,27 +1,19 @@
 import { Canvas } from '@react-three/fiber';
-import { useSyncExternalStore, type RefObject } from 'react';
 
-import { EngineLights, EngineModel, type EngineControls } from '@/components/three/EngineModel';
+import { ENGINE_CAMERA, EngineScene, type EngineSceneProps } from '@/components/three/EngineModel';
 
-const noopSubscribe = () => () => {};
+export type EngineFrameloop = 'always' | 'demand' | 'never';
 
-/** Web renderer via WebGL. Mounted on the client only (no WebGL during server rendering). */
-export function EngineCanvas({ controls }: { controls: RefObject<EngineControls> }) {
-  // true in the browser, false during server rendering.
-  const isClient = useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
-  if (!isClient) return null;
+/** Web renderer via WebGL. The parent mounts it in the browser only, never during server rendering. */
+export function EngineCanvas({ frameloop, ...scene }: EngineSceneProps & { frameloop: EngineFrameloop }) {
   return (
     <Canvas
-      shadows
-      style={{ position: 'absolute', inset: 0 }}
-      camera={{ position: [0, 1.2, 6.2], fov: 38 }}
-      dpr={[1, 2]}>
-      <EngineLights />
-      <EngineModel controls={controls} />
+      shadows="percentage"
+      frameloop={frameloop}
+      camera={ENGINE_CAMERA}
+      dpr={[1, 2]}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      <EngineScene {...scene} />
     </Canvas>
   );
 }

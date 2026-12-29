@@ -1,286 +1,220 @@
-/* eslint-disable react/no-unknown-property -- three.js JSX props (args, position, metalness…) are valid for react-three-fiber */
+/* eslint-disable react/no-unknown-property -- three.js JSX props (position, intensity…) are valid for react-three-fiber */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { PMREMGenerator, type Group, type Mesh } from 'three';
+import {
+  DirectionalLight,
+  HalfFloatType,
+  MathUtils,
+  PMREMGenerator,
+  WebGLRenderTarget,
+  type PerspectiveCamera,
+  type WebGLRenderer,
+} from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { CRANK_R, PHASE, pistonHeight } from './kinematics';
+import type { EnginePartId } from './engineParts';
+import { buildEngine, buildFloor, fitDistance, floorHeight, tooSlowForShadows } from './engineScene';
 
 /**
- * An original, code-built inline-four engine (no third-party model).
- *
- * Kinematics are real: each piston's height is computed from crank angle
- * with the slider-crank equation, so pistons, rods and crank stay linked.
- *
- * `explode` (0..1) separates the assembly vertically, like a technical
- * exploded view. `yaw` is the user's horizontal drag rotation in radians.
- * Both are refs so the parent can update them every frame without re-rendering.
+ * What the screen tells the scene. A ref, so gestures and scroll can update it
+ * every frame without re-rendering React.
  */
 export interface EngineControls {
+  /** 0 = assembled, 1 = fully separated. */
   explode: number;
+  /** Drag rotation in radians. */
   yaw: number;
+  pitch: number;
   /** Crank speed in radians per second; 0 freezes the engine (reduced motion). */
-  rpm: number;
+  speed: number;
+  selected: EnginePartId | null;
 }
 
-const BORE = 0.3; // piston radius
-const PITCH = 0.82; // cylinder spacing along X
-const CYL_X = [-1.5, -0.5, 0.5, 1.5].map((i) => i * PITCH);
-const DECK_Y = 1.25; // top of the block
+/** What the running scene offers the screen. */
+export interface EngineApi {
+  /** Part under a point in normalised device coordinates (-1..1). */
+  pick: (x: number, y: number) => EnginePartId | null;
+  /** Draw a frame when it is not animating continuously. */
+  invalidate: () => void;
+}
 
-// Cinematic finishes: dark graphite and gunmetal for the castings, brushed
-// silver only on the moving parts, so the eye goes to the mechanism. They
-// rely on the studio environment below for reflections.
-const graphite = { color: '#2c2e32', metalness: 0.7, roughness: 0.45 } as const; // block, pan
-const gunmetal = { color: '#3b3e43', metalness: 0.85, roughness: 0.38 } as const; // head, liners, webs
-const steel = { color: '#8d9197', metalness: 0.95, roughness: 0.3 } as const; // rods
-const silver = { color: '#c3c6cb', metalness: 1, roughness: 0.24 } as const; // crank, pistons, valves
-const blackGloss = { color: '#16171a', metalness: 0.6, roughness: 0.2 } as const; // cam cover
-export function EngineModel({ controls }: { controls: RefObject<EngineControls> }) {
-  const root = useRef<Group>(null);
-  const head = useRef<Group>(null);
-  const cover = useRef<Group>(null);
-  const crank = useRef<Group>(null);
-  const pan = useRef<Mesh>(null);
-  const pistons = useRef<(Group | null)[]>([]);
-  const rods = useRef<(Mesh | null)[]>([]);
-  const angle = useRef(0);
-  const yawSmoothed = useRef(0);
-  const explodeSmoothed = useRef(0);
+export interface EngineSceneProps {
+  controls: RefObject<EngineControls>;
+  /** Receives the scene's API while it is mounted, and null afterwards. */
+  connect: (api: EngineApi | null) => void;
+  /** Called once, when the first frames are on screen. */
+  onReady: () => void;
+}
 
-  // Every part casts and receives shadows for depth between components.
+/** Narrow lens, like a product photograph. */
+export const ENGINE_CAMERA = { position: [0, 1.6, 9] as [number, number, number], fov: 30, near: 0.1, far: 60 };
+const SCALE = 0.95;
+const BASE_YAW = -0.6;
+
+export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
+  const get = useThree((s) => s.get);
+  const engine = useMemo(() => buildEngine(), []);
+  const floor = useMemo(() => buildFloor(), []);
+  const key = useRef<DirectionalLight>(null);
+  const live = useRef({ angle: 0.5, explode: 0, yaw: 0, pitch: 0, frames: 0, ready: false });
+  const frameTimes = useRef<number[] | null>([]);
+
   useEffect(() => {
-    root.current?.traverse((o) => {
-      o.castShadow = true;
-      o.receiveShadow = true;
+    connect({
+      pick: (x, y) => engine.pick(x, y, get().camera),
+      invalidate: () => get().invalidate(),
     });
-  }, []);
+    return () => {
+      connect(null);
+      // Free GPU memory when the screen goes away.
+      engine.dispose();
+      floor.dispose();
+    };
+  }, [connect, engine, floor, get]);
 
-  const webs = useMemo(() => CYL_X.map((x, i) => ({ x, phase: PHASE[i] })), []);
-
-  useFrame((_, dt) => {
+  useFrame((state, delta) => {
     const c = controls.current;
-    if (!c) return;
-    const step = Math.min(dt, 1 / 20);
-    angle.current += c.rpm * step;
-    // Ease toward targets so drag and scroll feel physical, not jumpy.
-    yawSmoothed.current += (c.yaw - yawSmoothed.current) * Math.min(1, step * 8);
-    explodeSmoothed.current += (c.explode - explodeSmoothed.current) * Math.min(1, step * 6);
-    const e = explodeSmoothed.current;
+    const s = live.current;
+    const dt = Math.min(delta, 0.1); // no jump after a pause
+    const { damp } = MathUtils;
 
-    if (root.current) root.current.rotation.y = -0.6 + yawSmoothed.current;
-    if (head.current) head.current.position.y = DECK_Y + 0.25 + e * 1.1;
-    if (cover.current) cover.current.position.y = DECK_Y + 0.62 + e * 2.0;
-    if (crank.current) {
-      crank.current.position.y = -e * 0.9;
-      crank.current.rotation.x = angle.current;
-    }
-    if (pan.current) pan.current.position.y = -0.62 - e * 1.7;
+    // damp() eases at the same rate on 60 Hz and 120 Hz screens.
+    s.angle = (s.angle + c.speed * dt) % (Math.PI * 2);
+    s.yaw = damp(s.yaw, c.yaw, 12, dt);
+    s.pitch = damp(s.pitch, c.pitch, 12, dt);
+    s.explode = damp(s.explode, c.explode, 6, dt);
+    const highlighting = engine.highlight(c.selected, dt);
 
-    CYL_X.forEach((_x, i) => {
-      const theta = angle.current + PHASE[i];
-      const crankY = -e * 0.9;
-      const pinY = crankY + pistonHeight(theta) + e * 0.55; // pistons lift out of the bores
-      const p = pistons.current[i];
-      if (p) p.position.y = pinY;
-      const rod = rods.current[i];
-      if (rod) {
-        // Rod runs from the crank pin to the piston pin.
-        const cy = crankY + CRANK_R * Math.cos(theta);
-        const cz = CRANK_R * Math.sin(theta);
-        const dy = pinY - cy;
-        const dz = -cz;
-        rod.position.set(CYL_X[i], (pinY + cy) / 2, cz / 2);
-        rod.scale.y = Math.sqrt(dy * dy + dz * dz);
-        rod.rotation.x = Math.atan2(dz, dy);
+    engine.setPose(s);
+    engine.turn(BASE_YAW + s.yaw, s.pitch);
+    floor.setHeight(-0.55 + floorHeight(s.explode) * SCALE);
+
+    // Scroll moves the camera too: it pulls back as the engine comes apart.
+    const camera = state.camera as PerspectiveCamera;
+    const near = fitDistance(2.15, 1.7, camera.fov, state.viewport.aspect);
+    const far = fitDistance(2.15, 3.9, camera.fov, state.viewport.aspect);
+    const distance = MathUtils.lerp(near, Math.max(near, far), s.explode);
+    camera.position.set(0, distance * MathUtils.lerp(0.24, 0.12, s.explode), distance * 0.98);
+    camera.lookAt(0, 0.12 * s.explode, 0);
+
+    // With reduced motion nothing loops: keep drawing only until things settle.
+    const settling =
+      highlighting ||
+      Math.abs(s.yaw - c.yaw) > 0.001 ||
+      Math.abs(s.pitch - c.pitch) > 0.001 ||
+      Math.abs(s.explode - c.explode) > 0.001;
+    if (settling || !s.ready) state.invalidate();
+
+    s.frames += 1;
+    if (!s.ready && s.frames > 2) {
+      s.ready = true;
+      if (__DEV__) {
+        const { calls, triangles } = state.gl.info.render;
+        console.log(`[engine] ${calls} draw calls, ${triangles} triangles per frame`);
       }
-    });
+      onReady();
+    }
+
+    // Judge speed once, after start-up. Slow phones lose shadows, not smoothness.
+    const times = frameTimes.current;
+    if (times && s.ready && c.speed > 0 && s.frames > 30) {
+      times.push(delta);
+      if (times.length >= 90) {
+        if (key.current && tooSlowForShadows(times)) key.current.castShadow = false;
+        frameTimes.current = null;
+      }
+    }
   });
 
   return (
-    <group ref={root} position={[0, -0.55, 0]} scale={0.95}>
-      {/* Cylinder block: two side walls and end walls, open at the top to show the bores. */}
-      <mesh position={[0, 0.62, 0.42]}>
-        <boxGeometry args={[3.7, 1.25, 0.16]} />
-        <meshStandardMaterial {...graphite} />
-      </mesh>
-      <mesh position={[0, 0.62, -0.42]}>
-        <boxGeometry args={[3.7, 1.25, 0.16]} />
-        <meshStandardMaterial {...graphite} />
-      </mesh>
-      {[-1.85, 1.85].map((x) => (
-        <mesh key={x} position={[x, 0.62, 0]}>
-          <boxGeometry args={[0.16, 1.25, 1.0]} />
-          <meshStandardMaterial {...graphite} />
-        </mesh>
-      ))}
-      {/* Cylinder liners */}
-      {CYL_X.map((x) => (
-        <mesh key={x} position={[x, 0.85, 0]}>
-          <cylinderGeometry args={[BORE + 0.04, BORE + 0.04, 0.8, 32, 1, true]} />
-          <meshStandardMaterial {...gunmetal} side={2} />
-        </mesh>
-      ))}
-
-      {/* Crankshaft: main journal, a web pair and a pin per throw. */}
-      <group ref={crank}>
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.1, 0.1, 3.9, 24]} />
-          <meshStandardMaterial {...silver} />
-        </mesh>
-        {webs.map(({ x, phase }) => (
-          <group key={x} rotation={[phase, 0, 0]}>
-            {[-0.17, 0.17].map((dx) => (
-              <mesh key={dx} position={[x + dx, CRANK_R / 2, 0]}>
-                <boxGeometry args={[0.07, CRANK_R + 0.32, 0.36]} />
-                <meshStandardMaterial {...gunmetal} />
-              </mesh>
-            ))}
-            <mesh position={[x, CRANK_R, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.075, 0.075, 0.34, 20]} />
-              <meshStandardMaterial {...silver} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* Connecting rods (unit height, scaled to length every frame). */}
-      {CYL_X.map((x, i) => (
-        <mesh
-          key={x}
-          ref={(m) => {
-            rods.current[i] = m;
-          }}>
-          <boxGeometry args={[0.09, 1, 0.07]} />
-          <meshStandardMaterial {...steel} />
-        </mesh>
-      ))}
-
-      {/* Pistons */}
-      {CYL_X.map((x, i) => (
-        <group
-          key={x}
-          position={[x, 1, 0]}
-          ref={(g) => {
-            pistons.current[i] = g;
-          }}>
-          <mesh position={[0, 0.12, 0]}>
-            <cylinderGeometry args={[BORE, BORE, 0.34, 32]} />
-            <meshStandardMaterial {...silver} />
-          </mesh>
-          {[0.2, 0.24].map((y) => (
-            <mesh key={y} position={[0, y, 0]}>
-              <torusGeometry args={[BORE, 0.008, 6, 32]} />
-              <meshStandardMaterial color="#1a1b1d" metalness={0.8} roughness={0.4} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-
-      {/* Cylinder head with valve springs and spark plugs */}
-      <group ref={head} position={[0, DECK_Y + 0.25, 0]}>
-        <mesh>
-          <boxGeometry args={[3.8, 0.42, 1.05]} />
-          <meshStandardMaterial {...gunmetal} />
-        </mesh>
-        {CYL_X.map((x) => (
-          <group key={x}>
-            {[-0.2, 0.2].map((z) => (
-              <mesh key={z} position={[x, 0.3, z]}>
-                <cylinderGeometry args={[0.06, 0.06, 0.2, 12]} />
-                <meshStandardMaterial {...silver} />
-              </mesh>
-            ))}
-            <mesh position={[x, 0.36, 0]}>
-              <cylinderGeometry args={[0.035, 0.035, 0.32, 10]} />
-              <meshStandardMaterial color="#d9d9d9" metalness={0.3} roughness={0.35} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* Cam cover */}
-      <group ref={cover} position={[0, DECK_Y + 0.62, 0]}>
-        <mesh>
-          <boxGeometry args={[3.7, 0.22, 0.95]} />
-          <meshStandardMaterial {...blackGloss} />
-        </mesh>
-        {CYL_X.map((x) => (
-          <mesh key={x} position={[x, 0.12, 0]}>
-            <cylinderGeometry args={[0.07, 0.07, 0.04, 20]} />
-            <meshStandardMaterial {...silver} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Oil pan */}
-      <mesh ref={pan} position={[0, -0.62, 0]}>
-        <boxGeometry args={[3.5, 0.32, 0.95]} />
-        <meshStandardMaterial {...graphite} />
-      </mesh>
-    </group>
+    <>
+      <EngineLights keyLight={key} />
+      <primitive object={engine.root} position={[0, -0.55, 0]} scale={SCALE} />
+      <primitive object={floor.mesh} />
+    </>
   );
 }
 
+/** Reflections need half-float render targets, which some phone GPUs lack. */
+function canRenderHalfFloat(gl: WebGLRenderer) {
+  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType });
+  try {
+    gl.setRenderTarget(target);
+    const ctx = gl.getContext();
+    return ctx.checkFramebufferStatus(ctx.FRAMEBUFFER) === ctx.FRAMEBUFFER_COMPLETE;
+  } catch {
+    return true; // cannot tell; the PMREM step below has its own catch
+  } finally {
+    gl.setRenderTarget(null);
+    target.dispose();
+  }
+}
+
 /**
- * Studio lighting shared by both renderers: a low key, two cool-white rim
- * lights behind the engine that trace its edges, and the red accent rim.
- * A procedural studio room (generated in code, no downloaded HDR) provides
- * subtle metallic reflections. Shadows add depth between the parts.
+ * Studio lighting: one key light from above for shape, two white rims
+ * behind the engine that trace its edges, and a procedural studio room
+ * (generated in code, no downloaded HDR) for metallic reflections.
+ * Neutral only: red is reserved for genuine warnings.
  */
-export function EngineLights() {
+function EngineLights({ keyLight }: { keyLight: RefObject<DirectionalLight | null> }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
-  const aspect = useThree((s) => s.viewport.aspect);
 
-  // Fit the camera to the screen shape: on tall phone screens the engine's
-  // width limits the framing, so the camera moves back until it all fits.
-  useEffect(() => {
-    const { camera } = get();
-    const tanHalf = Math.tan((38 * Math.PI) / 360);
-    const fitWidth = 2.05 / (tanHalf * aspect); // half the rotated engine width, with margin
-    camera.position.z = Math.max(6.2, fitWidth);
-    camera.position.y = 1.2 * (camera.position.z / 6.2);
-    camera.lookAt(0, 0, 0);
-  }, [aspect, get]);
   useEffect(() => {
     const { scene } = get();
     let pmrem: PMREMGenerator | undefined;
-    try {
-      pmrem = new PMREMGenerator(gl);
-      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environment = env;
-      scene.environmentIntensity = 0.55;
-      return () => {
-        scene.environment = null;
-        env.dispose();
+    if (canRenderHalfFloat(gl)) {
+      const room = new RoomEnvironment();
+      try {
+        pmrem = new PMREMGenerator(gl);
+        const target = pmrem.fromScene(room, 0.04);
+        scene.environment = target.texture;
+        scene.environmentIntensity = 0.65;
+        return () => {
+          scene.environment = null;
+          target.dispose();
+          pmrem?.dispose();
+        };
+      } catch {
         pmrem?.dispose();
-      };
-    } catch {
-      // Some GL contexts lack the float targets PMREM needs; lights alone still work.
-      pmrem?.dispose();
-      return undefined;
+      } finally {
+        room.dispose();
+      }
     }
+    // No reflections on this GPU: metal would look black, so add soft fill lights.
+    const fills = [
+      new DirectionalLight('#f2f2f2', 1.6),
+      new DirectionalLight('#f2f2f2', 1.2),
+      new DirectionalLight('#f2f2f2', 0.9),
+    ];
+    fills[0]!.position.set(-4, 2, 5);
+    fills[1]!.position.set(0, 6, 1);
+    fills[2]!.position.set(5, -1, 3);
+    scene.add(...fills);
+    return () => {
+      scene.remove(...fills);
+    };
   }, [gl, get]);
 
   return (
     <>
       <ambientLight intensity={0.06} />
       <directionalLight
-        position={[3, 5, 4]}
-        intensity={1.5}
-        color="#f2f2f2"
+        ref={keyLight}
+        position={[-2.2, 5, 5]}
+        intensity={2.1}
+        color="#f4f4f4"
         castShadow
         shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0004}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
         shadow-camera-left={-4}
         shadow-camera-right={4}
         shadow-camera-top={4}
         shadow-camera-bottom={-4}
       />
-      <directionalLight position={[-3, 3, -5]} intensity={3} color="#e8ecf0" />
-      <directionalLight position={[4, 0.5, -4]} intensity={1.6} color="#e8ecf0" />
-      <pointLight position={[-3.5, 0.5, -2.5]} intensity={6} distance={9} color="#e0483e" />
+      <directionalLight position={[-3, 3, -5]} intensity={3} color="#eeeeee" />
+      <directionalLight position={[4, 0.5, -4]} intensity={1.8} color="#eeeeee" />
     </>
   );
 }
