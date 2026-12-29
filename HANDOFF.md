@@ -1,9 +1,9 @@
 # RevCheck — Project Handoff
 
-_Last updated: 2026-12-08. Read this first when resuming. Device testing status lives in
+_Last updated: 2026-12-29. Read this first when resuming. Device testing status lives in
 [TESTING-TRACKER.md](TESTING-TRACKER.md)._
 
-The folder is `RevCheck` (renamed from `skillswap` on 2026-12-08); the npm package name is still `skillswap`. The app is **RevCheck**, a vehicle
+The folder and npm package are `revcheck` (formerly `skillswap`). The app is **RevCheck**, a vehicle
 diagnostics and roadside-mechanic app built with Expo SDK 58 and Expo Router.
 
 **Next milestone:** review the whole app in **Expo Go on iPhone**, list issues, then arrange the
@@ -57,7 +57,7 @@ lacks (TFLite), so real warning-light recognition needs a development build:
 ## 2. Design language (implemented)
 
 - **Colours:** black, charcoal, white, muted grey. Red **only** for genuine warnings (critical
-  results, red rim light on the 3D engine). No blue, cyan, mint or colourful gradients.
+  results). The 3D engine's lighting is neutral: its old red rim light was removed on 2026-12-29. No blue, cyan, mint or colourful gradients.
 - **Type:** large uppercase titles (800 weight, letter-spaced), overline section labels, light
   (300) numerals for stats.
 - **Structure:** hairline rules instead of boxed cards; full-bleed photos that fade into black on
@@ -135,6 +135,27 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 
 ---
 
+### 3D engine (rebuilt 2026-12-29, following the "Build 3D Websites" guide)
+- `engineScene.ts` builds plain three.js objects (testable without a GPU); `EngineModel.tsx` runs the frame loop and lighting;
+  `EngineStage.tsx` decides when to draw, shows the poster and catches failures; `EngineSection.tsx` owns scroll, drag, tap and text.
+- Geometry is merged per part and finish. Materials are shared inside a part, never between parts, or a highlight would leak.
+- Native resolution is capped at 2x by laying the GL view out smaller and scaling it up, because expo-gl ignores `dpr`.
+- `frameloop`: `never` off-screen/unfocused/backgrounded, `demand` with Reduce Motion, otherwise `always`.
+- In dev the console prints `[engine] N draw calls, N triangles per frame` once.
+- `assets/images/engine-poster.png` is a render of this model. Re-render it if the engine's look changes.
+- `THREE.Clock` deprecation warning comes from React Three Fiber, not from our code.
+
+### Warning light without a model (2026-12-29)
+Photo → crop → `lampColour.ts` reads red/amber/green/blue from the pixels (labelled **Measured**), or says it is unclear →
+the driver picks the symbol (`symbolMatch.ts`, drawings in `SymbolIcon.tsx`) → `/result` with meaning and advice, labelled
+**Estimate** and "matched by you". Works in Expo Go. When a model is installed it runs first, and the list is the fallback.
+
+### Location (2026-12-29)
+`src/lib/location.ts` (expo-location, foreground only) is used by the arrow on the map. Mechanics stay sample data in Bengaluru,
+and the map says how far away they are. A new native build is needed before location works in the Android APK.
+
+---
+
 ## 5. What is simulated (and labelled)
 
 - Mechanic listings, ratings, ETAs, dispatch tracking, bookings, prices, verification and deposits — sample data, no backend; "Demo data" / "Simulated dispatch" shown.
@@ -147,7 +168,7 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 ## 6. Outstanding issues
 
 See [TESTING-TRACKER.md](TESTING-TRACKER.md) for the full list. Headlines:
-- No trained warning-light model yet: waiting for our own dashboard photos (see `tools/warning-lights/COLLECTING_PHOTOS.md`).
+- No trained warning-light model yet, so symbols are matched by the driver: waiting for our own dashboard photos (see `tools/warning-lights/COLLECTING_PHOTOS.md`).
 - Camera crash fix and recognition untested on a physical Android device.
 - Engine-sound recording path untested with a real microphone (maths is unit-tested).
 - `react-native-fast-tflite` is flagged "untested on New Architecture" by React Native Directory metadata (it is Nitro-based; verify in the dev build).
@@ -166,12 +187,14 @@ src/app/                 engine, warning, triage, battery, booking, prices, map,
 src/components/editorial Shared editorial kit
 src/components/revcheck  EngineSoundScreen, WarningLightModal (scanner), ServiceScreens,
                          SubScreenHeader, MechanicMap(.web), SilentTriageWizard, VehicleHero, Icon
-src/components/three     EngineSection, EngineModel, EngineCanvas(.web), kinematics
+src/components/three     EngineSection, EngineStage, EngineModel, EngineCanvas(.web), engineScene, engineParts, kinematics
 src/components/ui        AppText, Button, Badge/SeverityChip/SourceBadge, …
 src/lib/audio            dsp.ts, engineAnalysis.ts (+ tests)
-src/lib/warningLights    classes.ts, classifier.ts(.web), modelAsset.ts
+src/lib/warningLights    classes.ts, lampColour.ts, symbolMatch.ts, classifier.ts(.web), modelAsset.ts
+src/lib/location.ts      One-off foreground position
 src/data                 revcheck.ts, diagnostics.ts (labelling rules), vehicles.ts, credits.ts
-src/__tests__            kinematics, model-output and labelling tests
+src/__tests__            engine scene, lamp colour, location, model-output and labelling tests
+docs/screenshots         README images, captured from the web preview
 tools/warning-lights     train_warning_lights.ipynb (+ .py source)
 tools/brand              make-icons.ps1 (code-drawn monochrome icon set)
 ```

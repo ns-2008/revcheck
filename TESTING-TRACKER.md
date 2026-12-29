@@ -1,6 +1,6 @@
 # RevCheck — Testing Tracker
 
-_Last updated: 2026-12-08._ What has been verified, where, and what still needs a physical device,
+_Last updated: 2026-12-29._ What has been verified, where, and what still needs a physical device,
 a trained model, or real-world testing. Update the Status column as items are checked.
 
 **Legend:** ✅ verified · 🟡 partly verified · ⬜ not yet tested · ⛔ blocked
@@ -16,7 +16,27 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | Demo samples recorded and labelled "(demo)" | Web preview | ✅ |
 | Credits screen lists every photo, author, licence and link | Web preview | ✅ |
 
-## Milestone 1 — Expo Go on iPhone (next)
+| Unit tests (56), including part picking, draw-call budget, lamp colour and location | `npm test` | ✅ 2026-12-29 |
+| 3D engine: tap, drag momentum, vertical swipe still scrolls, zero drawing off-screen and on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
+| iOS and Android bundles compile with the new code | `expo export` | ✅ 2026-12-29 |
+
+## Now — new work to check on iPhone in Expo Go (2026-12-29)
+
+| # | Check | Expected | Status |
+|---|---|---|---|
+| N1 | Home → scroll to the engine | Still image, then a soft fade into moving 3D. Parts separate as you scroll | ⬜ |
+| N2 | Drag sideways, let go | It keeps turning and slows down. Swiping up or down still scrolls the page | ⬜ |
+| N3 | Tap each part | It lights up, the others dim, and its name appears. Tap again to clear | ⬜ |
+| N4 | Metal looks like metal, not black | Reflections depend on the phone's GPU; there is a fallback | ⬜ |
+| N5 | Smoothness and heat after a minute; lock and unlock the phone on Home | No stutter, no crash, engine resumes | ⬜ |
+| N6 | Settings → Accessibility → Motion → Reduce Motion, reopen the app | Engine is still until dragged, tapped or scrolled | ⬜ |
+| N7 | Warning light: photograph a **red** and an **amber** lit symbol in a real car | "Red light in your photo" / "Amber light in your photo", labelled Measured. Note any wrong colour | ⬜ |
+| N8 | Warning light: photograph something with no lamp | "No clear lamp colour" | ⬜ |
+| N9 | Match a symbol | Result page with meaning and advice, "matched by you", Estimate | ⬜ |
+| N10 | Map → arrow → Allow | Pin moves to where you really are; says how far the samples are | ⬜ |
+| N11 | Map → deny location | Says it is not allowed; tapping opens Settings | ⬜ |
+
+## Milestone 1 — Expo Go on iPhone
 
 | # | Check | Notes | Status |
 |---|---|---|---|
@@ -29,8 +49,8 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | 7 | Engine sound: quiet room → "No clear engine rhythm"; tapping the mic → "Too loud" | Quality gates | ⬜ |
 | 8 | Engine sound: Save to report → appears in Diagnose and Activity as Measured | | ⬜ |
 | 9 | Warning light: camera permission flow, preview, flash toggle | | ⬜ |
-| 10 | Warning light: screen says "Needs the RevCheck development build" in Expo Go | Expected: TFLite is not in Expo Go | ⬜ |
-| 10a | Warning light: "Test camera capture" shows "Camera check passed" with photo size, capture ms and prepare ms | Exercises real capture + crop/resize/JPEG decode on iOS without a model. Record the timings here | ⬜ |
+| 10 | Replaced by N7–N9 | | — |
+| 10a | Replaced by N7 | | — |
 | 10b | Warning light: deny camera, then the screen offers "Open settings"; allow in Settings and return | | ⬜ |
 | 10c | Warning light: leave and reopen the scanner 5 times; no freeze or black preview | | ⬜ |
 | 11 | Map (react-native-maps on iOS = Apple Maps) renders, pins, dispatch panel labelled simulated | | ⬜ |
@@ -71,7 +91,8 @@ a trained model, or real-world testing. Update the Status column as items are ch
 
 | Issue | Severity | Notes |
 |---|---|---|
-| No trained warning-light model | High (feature inactive) | Scanner says so; demo samples available |
+| No trained warning-light model | High | RevCheck reads the lamp colour and the driver matches the symbol; it does not name symbols by itself |
+| Lamp colour not validated on real dashboards | Medium | Tested on generated lamps and one real photo of red instrument lighting |
 | Current result is in memory only | Low | `/result` empty after restart; history persists |
 | `npm audit` critical/moderate in Expo CLI tooling | Low | Dev tooling only; pre-existing |
 | Quantised (uint8) model output is scaled by 1/255, not dequantised with the model's scale/zero-point | Low | Notebook exports float32 output, so unaffected unless the export changes |

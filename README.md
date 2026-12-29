@@ -2,6 +2,16 @@
 
 A vehicle diagnostics companion app, built with **Expo SDK 58 / React Native 0.88** and Expo Router. College prototype by Neil.
 
+<p align="center">
+  <img src="docs/screenshots/engine.gif" width="280" alt="A dark 3D four-cylinder engine separating into its parts while the pistons and crankshaft move" />
+</p>
+
+| Home | 3D engine | Warning light | Engine sound |
+|---|---|---|---|
+| ![Home screen](docs/screenshots/home.png) | ![Exploded engine with the crankshaft selected](docs/screenshots/engine.png) | ![Oil pressure warning explained](docs/screenshots/result.png) | ![Engine sound recorder](docs/screenshots/sound.png) |
+
+<sub>Captured from the running app in the web preview. The engine is real-time 3D built in code, not a video or a downloaded model.</sub>
+
 RevCheck helps a driver understand what their car is telling them and find help. It has a monochrome, premium design and is **honest about every result**: each one is labelled **Measured** (computed from real sensor data), **Estimate** (interpreted by rules or a formula) or **Demo** (pre-written sample data).
 
 ## Features
@@ -9,19 +19,30 @@ RevCheck helps a driver understand what their car is telling them and find help.
 | Feature | Status |
 |---|---|
 | **Engine-sound analysis**: records 10 s from the microphone and measures firing frequency (FFT + harmonic summation), rhythm steadiness, loudness and an MFCC fingerprint; estimates idle RPM from the cylinder count | Working: real on-device signal processing, unit-tested |
-| **Warning-light camera**: live preview, permission handling, capture, retake, crop to the on-screen frame and preparation for an on-device TFLite model | Camera working on iOS and Android. Recognition paused: see below |
-| **Interactive 3D engine** on Home (React Three Fiber + expo-gl): drag to rotate, animated pistons | Working |
+| **Warning-light camera**: photographs a dashboard light, reads its colour from the pixels, then the driver matches the symbol to see what it means and what to do | Camera capture works on iPhone and Android. Colour reading and matching are new: unit-tested, not yet tried on a real car. RevCheck does not name the symbol by itself yet: see below |
+| **Interactive 3D engine** (three.js, React Three Fiber, expo-gl): scroll to take it apart, drag to turn it, tap a part to learn what it does | Working |
+| **Your location** on the mechanics map | New: unit-tested, phone test pending. The mechanics shown are sample data |
 | **"Won't start" triage**: question-based likely causes | Working (rules, labelled Estimate) |
 | Mechanics, booking, prices, roadside dispatch, map | UI prototype with clearly labelled demo data, no backend |
 | Activity history, profile and vehicle, persisted on the device | Working |
 
-## Why warning-light recognition is paused
+## How the 3D engine works
 
-The full on-device pipeline exists (capture → crop → resize → TFLite inference → confidence threshold → "unable to recognise"). Training a model needs real dashboard photos with a clear licence. The free public datasets that were reviewed contained stock photos re-labelled as CC BY, so they were rejected. A workflow for collecting our own photos with owner permission is in [`tools/warning-lights/`](tools/warning-lights/COLLECTING_PHOTOS.md). Until a model is trained, the app says so instead of guessing.
+- **Real motion.** Piston height comes from the slider-crank equation, so pistons, rods and crankshaft stay linked at every angle.
+- **Light on the GPU.** Parts are merged by material: 43 draw calls and about 46,000 triangles a frame, shadows included. Resolution is capped at 2x, and slow phones drop shadows instead of frames.
+- **Draws only when visible.** Rendering stops when the engine is scrolled away, on another tab, or in the background.
+- **Safe to fail.** A still image shows first and stays if 3D cannot start. With Reduce Motion on, nothing moves by itself.
+- **Accessible.** Screen readers can step through the parts and hear what each one does.
+
+## Why the camera does not name symbols by itself yet
+
+The on-device pipeline exists (capture → crop → resize → TFLite inference → confidence threshold → "not sure"). Training a model needs real dashboard photos with a clear licence. The free public datasets that were reviewed contained stock photos re-labelled as CC BY, so they were rejected. A workflow for collecting our own photos with owner permission is in [`tools/warning-lights/`](tools/warning-lights/COLLECTING_PHOTOS.md). Until a model is trained, the app reads the colour, asks the driver to match the symbol, and says who made the match instead of guessing.
 
 ## Run it
 
 ```bash
+git clone https://github.com/ns-2008/RevCheck.git
+cd RevCheck
 npm install
 npx expo start          # scan the QR code with Expo Go (iOS / Android)
 npx tsc --noEmit        # typecheck
@@ -43,7 +64,8 @@ tools/warning-lights     dataset licence review and training scripts (Python)
 
 ## Known limitations
 
-- Warning-light recognition needs a trained model and a development build (TFLite is not in Expo Go).
+- Naming a warning light automatically needs a trained model and a development build (TFLite is not in Expo Go).
+- Lamp-colour reading is unit-tested but has not yet been validated on a range of real dashboards.
 - The map screen does not open on the Android APK yet.
 - RevCheck identifies symbols and measures sound; it does **not** diagnose mechanical faults.
 

@@ -246,8 +246,8 @@ export function buildEngine(): Engine {
   pan.add(
     merge([
       place(casting(3.6, 0.08, 1.0, 0.03), { at: [0, 0.14, 0] }),
-      place(casting(3.3, 0.3, 0.82, 0.07), { at: [0, -0.02, 0] }),
-      place(casting(1.3, 0.14, 0.74, 0.05), { at: [-0.9, -0.2, 0] }),
+      place(casting(3.3, 0.42, 0.82, 0.07), { at: [0, -0.1, 0] }), // deep enough to clear the crank
+      place(casting(1.3, 0.14, 0.74, 0.05), { at: [-0.9, -0.36, 0] }),
     ]),
     'graphite',
   );
@@ -257,7 +257,7 @@ export function buildEngine(): Engine {
     cover.group.position.y = DECK_Y + 0.6 + e * 2.0;
     crank.group.position.y = -e * 0.9;
     crank.group.rotation.x = angle;
-    pan.group.position.y = -0.55 - e * 1.6;
+    pan.group.position.y = -0.18 - e * 1.95; // bolted to the block when assembled
     cylinders.forEach((c, i) => {
       const theta = angle + PHASE[i]!;
       const height = pistonHeight(theta);
@@ -312,7 +312,7 @@ export function buildEngine(): Engine {
 }
 
 /** Lowest point of the engine for a given pose, where the floor belongs. */
-export const floorHeight = (explode: number) => -1.05 - explode * 1.6;
+export const floorHeight = (explode: number) => -0.85 - explode * 1.95;
 
 /**
  * Soft pool of light with a contact shadow in the middle. A painted shadow
