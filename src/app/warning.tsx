@@ -5,5 +5,13 @@ import { useRevCheck } from '@/context/RevCheckContext';
 
 export default function Screen() {
   const { recordDiagnostic } = useRevCheck();
-  return <WarningLightModal onClose={() => router.back()} onDiagnosticDetected={recordDiagnostic} />;
+  return (
+    <WarningLightModal
+      onClose={() => router.back()}
+      onDiagnosticDetected={(d) => {
+        recordDiagnostic(d);
+        router.replace('/result');
+      }}
+    />
+  );
 }

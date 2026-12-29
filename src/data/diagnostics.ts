@@ -3,20 +3,24 @@ import type { DiagnosticResult } from '@/data/revcheck';
 import type { Severity } from '@/theme/tokens';
 
 /**
- * How trustworthy a result is. Warning-light results are presets until image
- * recognition exists, so they are always demo data.
+ * How trustworthy a result is. Warning-light presets are always demo data; a
+ * light the user matched, or the on-device model recognised, is an estimate.
  */
 export function resultSource(r: DiagnosticResult): DataSource {
   if (r.simulated) return 'demo';
   if (r.measurements) return 'measured';
-  // Vision results are demo presets unless they came from the on-device model.
-  if (r.source === 'vision') return isModelResult(r) ? 'estimate' : 'demo';
+  if (r.source === 'vision') return isModelResult(r) || isMatchedResult(r) ? 'estimate' : 'demo';
   return 'estimate';
 }
 
 /** True for a warning light identified by the on-device model from the user's photo. */
 export function isModelResult(r: DiagnosticResult): boolean {
   return r.source === 'vision' && !r.simulated && r.id.startsWith('diag-model-');
+}
+
+/** True for a warning light the user matched to a symbol themselves. */
+export function isMatchedResult(r: DiagnosticResult): boolean {
+  return r.source === 'vision' && !r.simulated && r.id.startsWith('diag-match-');
 }
 
 /** The one result that represents "nothing unusual" from a real recording. */

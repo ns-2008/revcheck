@@ -172,7 +172,7 @@ export default function Home() {
           photoLabel="Red tail lights in the dark"
           overline="02 · Diagnostics"
           title={'LISTEN.\nLOOK.\nUNDERSTAND.'}
-          body="Record the engine, photograph a warning light, or walk through a no-start check. Results are labelled as demo or estimate until real analysis is available."
+          body="Record the engine, photograph a warning light, or walk through a no-start check. Every result says whether it was measured, estimated or a demo."
           cta="Open diagnostics"
           onPress={() => router.push('/diagnose')}
         />

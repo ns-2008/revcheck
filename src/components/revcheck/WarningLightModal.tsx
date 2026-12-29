@@ -4,9 +4,10 @@ import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
+import { SymbolIcon } from '@/components/revcheck/SymbolIcon';
 import { AppText, Button, SourceBadge } from '@/components/ui';
 import { WARNING_LIGHT_PRESETS, type DiagnosticResult } from '@/data/revcheck';
-import type { WarningLightClass } from '@/lib/warningLights/classes';
+import type { LampColour, WarningLightClass } from '@/lib/warningLights/classes';
 import {
   classifyPhoto,
   preparePhoto,
@@ -15,11 +16,11 @@ import {
   type Availability,
   type Classification,
 } from '@/lib/warningLights/classifier';
+import { COLOUR_MEANING, readLampColour, type LampReading } from '@/lib/warningLights/lampColour';
+import { lightResult, matchedResult, symbolChoices } from '@/lib/warningLights/symbolMatch';
 import { palette, spacing } from '@/theme/tokens';
 
 interface WarningLightModalProps {
-  /** Kept for API compatibility; the scanner is now a regular screen, not a Modal. */
-  visible?: boolean;
   onClose: () => void;
   onDiagnosticDetected: (result: DiagnosticResult) => void;
 }
@@ -29,32 +30,24 @@ const RETICLE = 220;
 type Outcome =
   | Classification
   | { status: 'error'; message: string }
-  | { status: 'camera-check'; width: number; height: number; captureMs: number; prepareMs: number };
+  | { status: 'photo'; reading: LampReading | null };
 
 /** Build a report entry from a model prediction. Identifies the symbol only, never the underlying fault. */
 function toDiagnostic(cls: WarningLightClass, probability: number): DiagnosticResult {
   const pct = Math.round(probability * 100);
-  return {
+  return lightResult(cls, {
     id: `diag-model-${cls.id}`,
-    source: 'vision',
-    simulated: false,
-    badgeText: cls.level === 'stop' ? 'STOP SAFELY' : cls.level === 'caution' ? 'CHECK SOON' : 'INFORMATION',
-    isCritical: cls.level === 'stop',
     detectedFault: `${cls.name} — ${pct}% match`,
     frequencySignature: 'Recognised on this phone from your photo',
-    repairEstimate: 'Depends on the cause; needs inspection',
-    severity:
-      cls.level === 'stop' ? 'Stop when safe' : cls.level === 'caution' ? 'Have it checked soon' : 'For information',
-    recommendedSpecialty: cls.specialty,
-    recommendedMechanicId: cls.mechanicId,
-    summary: cls.meaning,
     explanation: `${cls.advice} RevCheck recognises the symbol, not the fault that switched it on.`,
-  };
+  });
 }
 
 /**
- * Warning-light scanner: photograph a dashboard symbol and identify it with
- * an on-device TFLite model. If the model is missing or unsure, it says so.
+ * Warning-light scanner. From a photo of a lit symbol it:
+ *  1. reads the lamp's colour from the pixels (works everywhere, no model);
+ *  2. names the symbol with an on-device model, when one is installed;
+ *  3. otherwise asks the driver to match it to a list, and says who matched it.
  */
 export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLightModalProps) {
   const insets = useSafeAreaInsets();
@@ -74,25 +67,22 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
     setBusy(true);
     setOutcome(null);
     try {
-      const t0 = Date.now();
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.8,
         shutterSound: false,
       });
-      const captureMs = Date.now() - t0;
       if (!photo) throw new Error('No photo was captured.');
       setPhotoUri(photo.uri);
       const crop = reticleCropFraction(photo, viewport, RETICLE);
       if (availability !== 'ready') {
-        // No model in this build: still exercise capture and preprocessing, and say so.
-        const { prepareMs } = await preparePhoto(photo, crop);
-        setOutcome({ status: 'camera-check', width: photo.width, height: photo.height, captureMs, prepareMs });
+        // No model in this build: read the lamp colour and let the driver match the symbol.
+        const { rgb } = await preparePhoto(photo, crop);
+        setOutcome({ status: 'photo', reading: readLampColour(rgb) });
         return;
       }
       const { classification } = await classifyPhoto(photo, crop);
       if (classification.status === 'recognised') {
         onDiagnosticDetected(toDiagnostic(classification.top.cls, classification.top.probability));
-        onClose();
         return;
       }
       setOutcome(classification);
@@ -113,8 +103,9 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
 
   const runDemo = (preset: (typeof WARNING_LIGHT_PRESETS)[number]) => {
     onDiagnosticDetected({ ...preset.diagnostic, simulated: true });
-    onClose();
   };
+
+  const colour = outcome?.status === 'photo' ? (outcome.reading?.colour ?? null) : null;
 
   return (
     <View
@@ -205,13 +196,13 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
               {busy ? <ActivityIndicator color={palette.white} /> : null}
             </View>
             <AppText variant="caption" color={palette.white} style={styles.hint}>
-              {busy ? 'Identifying symbol…' : 'Fill the frame with one lit symbol'}
+              {busy ? 'Reading the photo…' : 'Fill the frame with one lit symbol'}
             </AppText>
           </View>
         ) : null}
       </View>
 
-      <ScrollView style={styles.bottom} contentContainerStyle={styles.bottomContent}>
+      <ScrollView style={[styles.bottom, photoUri && styles.bottomTall]} contentContainerStyle={styles.bottomContent}>
         <Status availability={availability} isWeb={isWeb} outcome={outcome} />
 
         <Button
@@ -227,6 +218,13 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
           onPress={() => (photoUri ? retake() : void capture())}
           disabled={busy || !ready || isWeb}
           fullWidth
+        />
+
+        <SymbolPicker
+          colour={colour}
+          afterPhoto={photoUri !== null}
+          disabled={busy}
+          onPick={(cls) => onDiagnosticDetected(matchedResult(cls, colour))}
         />
 
         <View style={styles.demoHead}>
@@ -255,6 +253,44 @@ export function WarningLightModal({ onClose, onDiagnosticDetected }: WarningLigh
   );
 }
 
+/** Symbols to compare with the dashboard. The driver makes the match, and the result says so. */
+function SymbolPicker({
+  colour,
+  afterPhoto,
+  disabled,
+  onPick,
+}: {
+  colour: LampColour | null;
+  afterPhoto: boolean;
+  disabled: boolean;
+  onPick: (cls: WarningLightClass) => void;
+}) {
+  return (
+    <View>
+      <AppText variant="overline" tone="secondary" style={styles.pickerHead}>
+        {afterPhoto ? 'WHICH SYMBOL MATCHES?' : 'OR FIND YOUR SYMBOL'}
+      </AppText>
+      {symbolChoices(colour).map((cls) => (
+        <Pressable
+          key={cls.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${cls.name}. ${cls.meaning}`}
+          disabled={disabled}
+          onPress={() => onPick(cls)}
+          style={({ pressed }) => [styles.symbolRow, pressed && styles.pressed]}>
+          <SymbolIcon id={cls.id} />
+          <View style={styles.symbolText}>
+            <AppText variant="bodyStrong">{cls.name}</AppText>
+            <AppText variant="caption" tone="muted">
+              {cls.meaning}
+            </AppText>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function Status({
   availability,
   isWeb,
@@ -266,23 +302,24 @@ function Status({
 }) {
   let title: string;
   let body: string;
-  if (outcome?.status === 'camera-check') {
-    title = 'Photo captured';
-    body = `Captured ${outcome.width}×${outcome.height} in ${outcome.captureMs} ms and prepared it for recognition in ${outcome.prepareMs} ms. Not identified: this prototype has no recognition model yet.`;
+  const reading = outcome?.status === 'photo' ? outcome.reading : null;
+  if (reading) {
+    title = `${reading.colour[0]!.toUpperCase()}${reading.colour.slice(1)} light in your photo`;
+    body = `${COLOUR_MEANING[reading.colour]} RevCheck cannot name the symbol by itself yet, so match it below.`;
+  } else if (outcome?.status === 'photo') {
+    title = 'No clear lamp colour';
+    body = 'Get closer so one lit symbol fills the frame, or match the symbol below.';
   } else if (isWeb) {
-    title = 'Phone app only';
-    body = 'Recognition runs on the device in the Android app. Demo samples work here.';
-  } else if (availability === 'no-native-runtime') {
-    title = 'Needs the RevCheck development build';
-    body = 'Expo Go does not include the on-device recognition engine. You can take a photo here; demo samples are below.';
-  } else if (availability === 'no-model') {
-    title = 'Recognition model not installed';
-    body = 'This build has no trained model yet, so RevCheck will not guess. Demo samples are available below.';
+    title = 'Camera works in the phone app';
+    body = 'Here you can still look up a symbol from the list below.';
+  } else if (outcome?.status !== 'error' && availability !== 'ready') {
+    title = 'Photograph the light';
+    body = 'RevCheck reads its colour from the photo, then you match the symbol. Naming symbols automatically needs a trained model, which this version does not have.';
   } else if (!outcome) {
     title = 'On-device recognition';
     body = 'Identifies common warning symbols. It names the symbol, not the fault behind it.';
   } else if (outcome.status === 'error') {
-    title = 'Could not identify';
+    title = 'Could not read the photo';
     body = outcome.message;
   } else if (outcome.status === 'not-a-light') {
     title = 'No known warning light';
@@ -291,13 +328,16 @@ function Status({
     title = outcome.top.cls.name;
     body = outcome.top.cls.meaning;
   } else {
-    const names = outcome.alternatives.map((a) => `${a.cls.name} ${Math.round(a.probability * 100)}%`).join(' Â· ');
+    const names = outcome.alternatives.map((a) => `${a.cls.name} ${Math.round(a.probability * 100)}%`).join(' · ');
     title = 'Not sure';
     body = `Too uncertain to name a symbol. Closest: ${names}. Try again closer, without glare.`;
   }
   return (
     <View style={styles.status} accessibilityLiveRegion="polite">
-      <AppText variant="bodyStrong">{title}</AppText>
+      <View style={styles.statusHead}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        {reading ? <SourceBadge source="measured" /> : null}
+      </View>
       <AppText variant="caption" tone="muted">
         {body}
       </AppText>
@@ -368,7 +408,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   bottom: { flexGrow: 0, maxHeight: 300 },
+  bottomTall: { maxHeight: 430 },
   bottomContent: { gap: spacing.md },
+  statusHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  pickerHead: { marginTop: spacing.xs, marginBottom: spacing.xs },
+  symbolRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.border,
+  },
+  symbolText: { flex: 1 },
   status: {
     gap: 2,
     borderTopWidth: StyleSheet.hairlineWidth,
