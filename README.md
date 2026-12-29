@@ -10,6 +10,10 @@ A vehicle diagnostics companion app, built with **Expo SDK 58 / React Native 0.8
 |---|---|---|---|
 | ![Home screen](docs/screenshots/home.png) | ![Exploded engine with the crankshaft selected](docs/screenshots/engine.png) | ![Oil pressure warning explained](docs/screenshots/result.png) | ![Engine sound recorder](docs/screenshots/sound.png) |
 
+| Diagnose | Mechanics | Profile |
+|---|---|---|
+| ![Three choices: it sounds odd, a light came on, it won't start](docs/screenshots/diagnose.png) | ![Mechanics screen with sample listings](docs/screenshots/mechanics.png) | ![Profile screen led by the car](docs/screenshots/profile.png) |
+
 <sub>Captured from the running app in the web preview. The engine is real-time 3D built in code, not a video or a downloaded model.</sub>
 
 RevCheck helps a driver understand what their car is telling them and find help. It has a monochrome, premium design and is **honest about every result**: each one is labelled **Measured** (computed from real sensor data), **Estimate** (interpreted by rules or a formula) or **Demo** (pre-written sample data).

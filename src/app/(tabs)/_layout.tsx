@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { StatusBar } from 'expo-status-bar';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { StyleSheet } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { RevIcon } from '@/components/revcheck/Icon';
 import { palette } from '@/theme/tokens';
@@ -15,12 +16,14 @@ const tabs: { name: string; title: string; ios: SFSymbol; android: AndroidSymbol
 ];
 
 export default function TabsLayout() {
+  const still = useReducedMotion();
   return (
     <>
       <StatusBar style="light" />
       <Tabs
         screenOptions={{
           headerShown: false,
+          animation: still ? 'none' : 'shift',
           tabBarActiveTintColor: palette.white,
           tabBarInactiveTintColor: palette.textMuted,
           tabBarStyle: {

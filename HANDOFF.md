@@ -92,7 +92,7 @@ lacks (TFLite), so real warning-light recognition needs a development build:
 | 2 | Home: full-screen 3D engine with a five-chapter scroll story (replaced the photo hero on 2026-12-29) | `src/app/(tabs)/index.tsx` |
 | 3 | Scroll-linked parallax (Reanimated, real scroll position, reduced-motion aware) | same |
 | 4 | Real-time 3D inline-four: slider-crank kinematics, scroll explodes it, drag rotates it, studio lighting, fits phone screens | `src/components/three/*` |
-| 5 | Diagnose, Mechanics, Activity, Profile redesigned; credits on their own screen | `src/app/(tabs)/*`, `src/app/credits.tsx` |
+| 5 | Diagnose, Mechanics, Activity, Profile (rebuilt again on 2026-12-29, see "Tab screens"); credits on their own screen | `src/app/(tabs)/*`, `src/app/credits.tsx` |
 | 6 | Warning-light scanner: camera crash mitigations + on-device TFLite pipeline + Colab training notebook | `WarningLightModal.tsx`, `src/lib/warningLights/*`, `tools/warning-lights/` |
 | 6½ | TFLite loaded lazily so the app runs in Expo Go | `classifier.ts` |
 | 7 | Engine sound: raw PCM from `expo-audio` `useAudioStream`; FFT, MFCC, firing frequency, RPM estimate, rhythm/loudness variation, quality gates | `src/lib/audio/*`, `EngineSoundScreen.tsx` |
@@ -146,6 +146,14 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 - In dev the console prints `[engine] N draw calls, N triangles per frame` once.
 - `assets/images/engine-poster.png` is a render of this model. Re-render it if the engine's look changes.
 - `THREE.Clock` deprecation warning comes from React Three Fiber, not from our code.
+
+### Tab screens (rebuilt 2026-12-29)
+- Rule from the user: keep every screen easy to look at. One big title, one main action, no repeated rows.
+- Diagnose asks "What's wrong?" with three picture choices. Mechanics leads with the map. Activity is one timeline, and its filters
+  appear only when there is something to separate. Profile leads with the car.
+- Motion lives in `src/components/editorial/motion.tsx`: `BigTitle` (lines slide up), `Rise` (eases in when scrolled into view),
+  `Parallax`, `Press` and `Band`. `Rise` must be a direct child of the page, or be on screen from the start, because it uses its own
+  position to decide when to appear. With Reduce Motion things fade but do not move.
 
 ### Warning light without a model (2026-12-29)
 Photo → crop → `lampColour.ts` reads red/amber/green/blue from the pixels (labelled **Measured**), or says it is unclear →

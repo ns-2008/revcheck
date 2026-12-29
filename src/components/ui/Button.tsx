@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
 import { palette, radius, spacing } from '@/theme/tokens';
@@ -17,6 +18,8 @@ export interface ButtonProps {
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const textColor = {
   primary: palette.textOnLight,
@@ -38,22 +41,30 @@ export function Button({
   style,
 }: ButtonProps) {
   const inactive = disabled || loading;
+  const move = useReducedMotion() ? 0 : 1;
+  const down = useSharedValue(0);
+  // Dims and sinks slightly under the finger, then springs back.
+  const pressing = useAnimatedStyle(() => ({
+    opacity: (inactive ? 0.4 : 1) * (1 - down.value * 0.25),
+    transform: [{ scale: 1 - down.value * 0.03 * move }],
+  }));
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => down.set(withTiming(1, { duration: 90 }))}
+      onPressOut={() => down.set(withSpring(0, { damping: 14, stiffness: 260 }))}
+      style={[
         styles.base,
         size === 'lg' ? styles.lg : styles.md,
         styles[variant],
         fullWidth && styles.full,
-        inactive && styles.disabled,
-        pressed && styles.pressed,
         style,
+        pressing,
       ]}>
       {loading ? (
         <ActivityIndicator size="small" color={textColor[variant]} />
@@ -65,7 +76,7 @@ export function Button({
           </AppText>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -79,6 +90,4 @@ const styles = StyleSheet.create({
   ghost: {},
   danger: { borderWidth: 1, borderColor: palette.red },
   full: { alignSelf: 'stretch' },
-  disabled: { opacity: 0.4 },
-  pressed: { opacity: 0.7 },
 });

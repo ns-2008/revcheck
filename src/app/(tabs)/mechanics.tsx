@@ -1,150 +1,103 @@
 import type { Href } from 'expo-router';
 import { router } from 'expo-router';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { FilterBar, H, Page, PageHeader, Row, Rows, SectionLabel } from '@/components/editorial';
-import { AppText, SourceBadge } from '@/components/ui';
+import { H, Page, PageHeader, Press, Rise, Row, Rows, SectionLabel } from '@/components/editorial';
+import { AppText, Button, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { palette, spacing } from '@/theme/tokens';
 
-// Sten Rademaker / Unsplash (credited in Profile → About).
+// Sten Rademaker / Unsplash (credited in Profile → Image credits).
 const WORKSHOP = require('@/assets/images/mechanic-workshop.jpg');
 
 const SERVICES: { title: string; subtitle: string; route: Href; ios: SFSymbol; android: AndroidSymbol }[] = [
-  { title: 'Live map', subtitle: 'Mechanics around your pin', route: '/map', ios: 'map', android: 'map' },
-  { title: 'Battery jump', subtitle: 'Jump-start and battery test', route: '/battery', ios: 'minus.plus.batteryblock', android: 'battery_charging_full' },
   { title: 'Flat tyre or towing', subtitle: 'Roadside assistance', route: '/towing', ios: 'car', android: 'directions_car' },
-  { title: 'Book a visit', subtitle: 'Schedule a specialist', route: '/booking', ios: 'calendar', android: 'calendar_month' },
+  { title: 'Battery jump', subtitle: 'Jump-start and battery test', route: '/battery', ios: 'minus.plus.batteryblock', android: 'battery_charging_full' },
+  { title: 'Book a visit', subtitle: 'Choose a day and a specialist', route: '/booking', ios: 'calendar', android: 'calendar_month' },
   { title: 'Price guide', subtitle: 'Typical repair costs', route: '/prices', ios: 'indianrupeesign', android: 'currency_rupee' },
 ];
 
+/** Mechanics: the map first, then who is on it. All listings are sample data. */
 export default function Mechanics() {
+  const { height } = useWindowDimensions();
   const { mechanics } = useRevCheck();
-  const specialties = [...new Set(mechanics.map((m) => m.specialty))];
-  const [filter, setFilter] = useState<string>('all');
-  const shown = filter === 'all' ? mechanics : mechanics.filter((m) => m.specialty === filter);
+  const nearest = [...mechanics].sort((a, b) => a.etaMinutes - b.etaMinutes);
 
   return (
     <Page>
-      <PageHeader overline="SERVICE NETWORK" title="Mechanics" photo={WORKSHOP}>
-        <View style={styles.badgeRow}>
-          <SourceBadge source="demo" />
-          <AppText variant="caption" tone="muted">
-            Sample listings · no real requests are sent
-          </AppText>
-        </View>
+      <PageHeader title={'Find a\nmechanic'} photo={WORKSHOP} photoHeight={Math.round(height * 0.5)}>
+        <Rise delay={250} style={styles.action}>
+          <Button label="Open the map" size="lg" onPress={() => router.push('/map')} fullWidth />
+          <View style={styles.badgeRow}>
+            <SourceBadge source="demo" />
+            <AppText variant="caption" tone="secondary" style={styles.flex}>
+              Sample mechanics. No real requests are sent.
+            </AppText>
+          </View>
+        </Rise>
       </PageHeader>
 
-      {/* Primary action: the map */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Open the live map of mechanics around your pin"
-        onPress={() => router.push('/map')}
-        style={({ pressed }) => [styles.mapCta, pressed && styles.pressed]}>
-        <View style={styles.flex}>
-          <AppText style={styles.mapLabel}>FIND HELP NEARBY</AppText>
-          <AppText variant="caption" tone="secondary">
-            See sample mechanics on the map, and your own location
-          </AppText>
+      <Rise style={styles.section}>
+        <SectionLabel>Nearest first</SectionLabel>
+        <View style={styles.list}>
+          {nearest.map((m, i) => (
+            <Press
+              key={m.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name}, ${m.specialty}, about ${m.etaMinutes} minutes away. Sample listing, unverified.`}
+              onPress={() => router.push({ pathname: '/mechanic/[id]', params: { id: m.id } })}
+              style={[styles.mechanic, i > 0 && styles.rowBorder]}>
+              <View style={styles.eta}>
+                <AppText style={styles.etaValue}>{m.etaMinutes}</AppText>
+                <AppText variant="caption" tone="muted">
+                  min
+                </AppText>
+              </View>
+              <View style={styles.flex}>
+                <AppText style={styles.name} numberOfLines={1}>
+                  {m.name}
+                </AppText>
+                <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                  {m.specialty}
+                </AppText>
+              </View>
+              <AppText variant="caption" tone="secondary">
+                ★ {m.rating}
+              </AppText>
+            </Press>
+          ))}
         </View>
-        <AppText variant="overline" color={palette.white}>
-          MAP →
-        </AppText>
-      </Pressable>
+      </Rise>
 
-      <SectionLabel>{`Nearby · ${shown.length}`}</SectionLabel>
-      <FilterBar
-        options={[{ value: 'all', label: 'All' }, ...specialties.map((s) => ({ value: s, label: s }))]}
-        value={filter}
-        onChange={setFilter}
-      />
-
-      <View style={styles.list}>
-        {shown.map((m, i) => (
-          <Pressable
-            key={m.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${m.name}, ${m.specialty}, ${m.distanceKm} kilometres away, about ${m.etaMinutes} minutes. Sample listing, unverified.`}
-            onPress={() => router.push({ pathname: '/mechanic/[id]', params: { id: m.id } })}
-            style={({ pressed }) => [styles.mechanic, i > 0 && styles.rowBorder, pressed && styles.pressed]}>
-            <View style={styles.monogram}>
-              <AppText style={styles.monogramText}>{m.name.slice(0, 1).toUpperCase()}</AppText>
-            </View>
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong" numberOfLines={1}>
-                {m.name}
-              </AppText>
-              <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                {m.specialty} · {m.area}
-              </AppText>
-              <AppText variant="caption" tone="muted">
-                ★ {m.rating} · {m.jobsCompleted} jobs · {m.distanceKm} km · Unverified
-              </AppText>
-            </View>
-            <View style={styles.eta}>
-              <AppText style={styles.etaValue}>{m.etaMinutes}</AppText>
-              <AppText variant="overline" tone="muted">
-                MIN
-              </AppText>
-            </View>
-          </Pressable>
-        ))}
-      </View>
-
-      <SectionLabel>Services</SectionLabel>
-      <Rows>
-        {SERVICES.map((s, i) => (
-          <Row
-            key={s.title}
-            first={i === 0}
-            title={s.title}
-            subtitle={s.subtitle}
-            icon={{ ios: s.ios, android: s.android }}
-            onPress={() => router.push(s.route)}
-          />
-        ))}
-      </Rows>
+      <Rise style={styles.section}>
+        <SectionLabel>Something specific</SectionLabel>
+        <Rows>
+          {SERVICES.map((s, i) => (
+            <Row
+              key={s.title}
+              first={i === 0}
+              title={s.title}
+              subtitle={s.subtitle}
+              icon={{ ios: s.ios, android: s.android }}
+              onPress={() => router.push(s.route)}
+            />
+          ))}
+        </Rows>
+      </Rise>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
-  pressed: { opacity: 0.7 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.xs },
-
-  mapCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    marginHorizontal: H,
-    marginTop: spacing.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderStrong,
-    backgroundColor: palette.surface,
-  },
-  mapLabel: { color: palette.white, fontSize: 16, fontWeight: '800', letterSpacing: 1.4 },
-
-  list: {
-    marginHorizontal: H,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.border,
-  },
-  mechanic: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.lg },
+  flex: { flex: 1 },
+  action: { gap: spacing.md, marginTop: spacing.sm },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  section: { gap: spacing.sm, marginTop: spacing.md },
+  list: { marginHorizontal: H },
+  mechanic: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
-  monogram: {
-    width: 44,
-    height: 44,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monogramText: { color: palette.white, fontSize: 18, fontWeight: '300' },
-  eta: { alignItems: 'flex-end' },
-  etaValue: { color: palette.white, fontSize: 26, lineHeight: 30, fontWeight: '300' },
+  eta: { width: 68, flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  etaValue: { color: palette.white, fontSize: 38, lineHeight: 44, fontWeight: '900', letterSpacing: -1 },
+  name: { color: palette.white, fontSize: 18, lineHeight: 24, fontWeight: '700' },
 });

@@ -18,6 +18,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 
 | Unit tests (59), including part picking, draw-call budget, lamp colour and location | `npm test` | ✅ 2026-12-29 |
 | 3D engine: tap, drag momentum, vertical swipe still scrolls, zero drawing on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
+| All 16 buttons on Diagnose, Mechanics, Activity and Profile open the right screen; filled and empty history; 320-wide phone | Headless browser | ✅ 2026-12-29 |
 | iOS and Android bundles compile with the new code | `expo export` | ✅ 2026-12-29 |
 
 ## Now — new work to check on iPhone in Expo Go (2026-12-29)
@@ -34,6 +35,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | N8 | Warning light: photograph something with no lamp | "No clear lamp colour" | ⬜ |
 | N9 | Match a symbol | Result page with meaning and advice, "matched by you", Estimate | ⬜ |
 | N10 | Map → arrow → Allow | Pin moves to where you really are; says how far the samples are | ⬜ |
+| N12 | Diagnose, Mechanics, Activity, Profile: scroll and switch tabs | Titles slide in, sections ease in, photos drift, buttons sink when pressed. No stutter, nothing stays invisible | ⬜ |
 | N11 | Map → deny location | Says it is not allowed; tapping opens Settings | ⬜ |
 
 ## Milestone 1 — Expo Go on iPhone

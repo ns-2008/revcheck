@@ -9,6 +9,10 @@ import { RevIcon } from '@/components/revcheck/Icon';
 import { AppText } from '@/components/ui';
 import { palette, spacing } from '@/theme/tokens';
 
+import { BigTitle, Parallax, Press, ScrollPage } from './motion';
+
+export { Band, BigTitle, Press, Rise } from './motion';
+
 /**
  * Editorial building blocks shared by the tab screens: black page, large
  * uppercase titles, hairline rules instead of boxed cards, white type with
@@ -19,61 +23,65 @@ export const H = spacing.xl; // horizontal page margin
 
 export function Page({ children }: { children: ReactNode }) {
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollPage style={styles.page} contentStyle={styles.content}>
       {children}
-    </ScrollView>
+    </ScrollPage>
   );
 }
 
-/** Screen title. With a photo it becomes a full-bleed cinematic header that fades into black. */
+/** Screen title. With a photo or other hero it becomes a full-bleed header that drifts and fades as you scroll. */
 export function PageHeader({
   overline,
   title,
   photo,
+  hero,
   photoHeight = 280,
   children,
 }: {
-  overline: string;
+  overline?: string;
   title: string;
   photo?: ImageSource;
+  /** Any full-width picture, used instead of `photo`. It must fill `photoHeight`. */
+  hero?: ReactNode;
   photoHeight?: number;
   children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const text = (
     <View style={styles.headerText}>
-      <AppText variant="overline" tone="secondary">
-        {overline}
-      </AppText>
-      <AppText style={styles.title} accessibilityRole="header">
-        {title.toUpperCase()}
-      </AppText>
+      {overline ? (
+        <AppText variant="overline" tone="secondary">
+          {overline}
+        </AppText>
+      ) : null}
+      <BigTitle>{title}</BigTitle>
       {children}
     </View>
   );
-  if (!photo) {
+  const wordmark = (
+    <AppText variant="overline" color={palette.white} style={[styles.wordmark, { top: insets.top + spacing.md }]}>
+      REVCHECK
+    </AppText>
+  );
+  if (!photo && !hero) {
     return (
-      <View style={{ paddingTop: insets.top + spacing.xxl }}>
-        <AppText variant="overline" color={palette.white} style={[styles.wordmark, styles.inset]}>
-          REVCHECK
-        </AppText>
+      <View style={{ paddingTop: insets.top + 60 }}>
+        {wordmark}
         {text}
       </View>
     );
   }
+  const height = photoHeight + insets.top;
   return (
     <View>
-      <View style={{ height: photoHeight + insets.top }}>
-        <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
+      <Parallax height={height}>
+        {hero ?? (
+          <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityIgnoresInvertColors />
+        )}
         <LinearGradient colors={['rgba(0,0,0,0.75)', 'rgba(0,0,0,0)']} style={styles.fadeTop} pointerEvents="none" />
         <LinearGradient colors={['rgba(0,0,0,0)', palette.black]} style={styles.fadeBottom} pointerEvents="none" />
-        <AppText
-          variant="overline"
-          color={palette.white}
-          style={[styles.wordmark, styles.inset, { position: 'absolute', top: insets.top + spacing.md }]}>
-          REVCHECK
-        </AppText>
-      </View>
+      </Parallax>
+      {wordmark}
       <View style={styles.overlap}>{text}</View>
     </View>
   );
@@ -157,14 +165,14 @@ export function Row({
     );
   }
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
-      style={({ pressed }) => [...style, pressed && styles.pressed]}>
+      style={style}>
       {body}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -224,12 +232,10 @@ const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xxxl, gap: spacing.lg },
   flex: { flex: 1, gap: 2 },
   inset: { paddingHorizontal: H },
-  pressed: { opacity: 0.7 },
 
-  wordmark: { letterSpacing: 8, fontSize: 12 },
-  headerText: { paddingHorizontal: H, gap: spacing.sm, marginTop: spacing.lg },
-  overlap: { marginTop: -spacing.xxxl },
-  title: { color: palette.white, fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: 1.5 },
+  wordmark: { position: 'absolute', left: 0, right: 0, textAlign: 'center', letterSpacing: 8, fontSize: 12 },
+  headerText: { paddingHorizontal: H, gap: spacing.md },
+  overlap: { marginTop: -spacing.xxxl * 1.6 },
   fadeTop: { position: 'absolute', left: 0, right: 0, top: 0, height: 120 },
   fadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
 
