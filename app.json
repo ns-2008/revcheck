@@ -50,6 +50,15 @@
         }
       ],
       "expo-audio",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RevCheck uses your location to place your car on the map. RevCheck does not store or share it.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
       "expo-image",
       "expo-asset",
       [

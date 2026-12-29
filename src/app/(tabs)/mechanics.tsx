@@ -46,7 +46,7 @@ export default function Mechanics() {
         <View style={styles.flex}>
           <AppText style={styles.mapLabel}>FIND HELP NEARBY</AppText>
           <AppText variant="caption" tone="secondary">
-            See sample mechanics on the map around your location
+            See sample mechanics on the map, and your own location
           </AppText>
         </View>
         <AppText variant="overline" color={palette.white}>

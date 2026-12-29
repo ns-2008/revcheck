@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline, type LatLng, type MapPressEvent } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,33 @@ import {
   type SheetMode,
   type VehicleType,
 } from '@/data/revcheck';
+import { distanceKm, findMyLocation, type LocationResult } from '@/lib/location';
+
+/** Beyond this, the sample mechanics are not "nearby" and the map says so. */
+const NEARBY_KM = 40;
+
+type PinSource = 'sample' | 'moved' | 'locating' | LocationResult['status'];
+
+function pinHint(source: PinSource, km: number) {
+  switch (source) {
+    case 'sample':
+      return 'Sample location · Tap the arrow to use yours';
+    case 'moved':
+      return 'Pin moved by you · Sample mechanics';
+    case 'locating':
+      return 'Finding your location…';
+    case 'found':
+      return km > NEARBY_KM
+        ? `Your location · Sample mechanics are ${Math.round(km).toLocaleString('en')} km away, in Bengaluru`
+        : 'Your location · Sample mechanics';
+    case 'denied':
+      return 'Location is not allowed. Tap here to open Settings';
+    case 'off':
+      return 'Location is switched off on this phone';
+    case 'unavailable':
+      return 'Could not find your location. Try again outdoors';
+  }
+}
 
 interface MechanicMapProps {
   mechanics: Mechanic[];
@@ -41,6 +68,7 @@ export function MechanicMap({
 }: MechanicMapProps) {
   const mapRef = useRef<MapView | null>(null);
   const insets = useSafeAreaInsets();
+  const [pinSource, setPinSource] = useState<PinSource>('sample');
 
   const selectedMechanic = useMemo(
     () => mechanics.find((m) => m.id === selectedMechanicId) ?? mechanics[0],
@@ -72,8 +100,8 @@ export function MechanicMap({
     }
   }, [insets.top, mode, selectedMechanic.coordinate, userPin]);
 
-  const handleRecenter = () => {
-    if (!mapRef.current) return;
+  const handleLocate = async () => {
+    if (!mapRef.current || pinSource === 'locating') return;
     if (mode === 'dispatch') {
       mapRef.current.fitToCoordinates([liveMechanicCoordinate, userPin], {
         edgePadding: {
@@ -86,11 +114,19 @@ export function MechanicMap({
       });
       return;
     }
-    mapRef.current.animateToRegion(BENGALURU_REGION, 550);
+    setPinSource('locating');
+    const result = await findMyLocation();
+    setPinSource(result.status);
+    if (result.status !== 'found') return;
+    onMoveUserPin(result.coordinate);
+    mapRef.current?.animateToRegion({ ...result.coordinate, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 550);
   };
+
+  const kmToSamples = distanceKm(userPin, BENGALURU_REGION);
 
   const handleMapPress = (event: MapPressEvent) => {
     if (mode === 'dispatch') return;
+    setPinSource('moved');
     onMoveUserPin(event.nativeEvent.coordinate);
   };
 
@@ -136,8 +172,8 @@ export function MechanicMap({
           coordinate={userPin}
           anchor={{ x: 0.5, y: 0.5 }}
           tracksViewChanges={false}
-          title="Your Vehicle Pin"
-          description="Indiranagar / Koramangala Corridor">
+          title={pinSource === 'found' ? 'Your location' : 'Pickup pin'}
+          description={pinSource === 'found' ? 'From this phone' : 'Tap the map to move it'}>
           <View style={styles.userPinOuter}>
             <View style={styles.userPinInner}>
               <RevIcon
@@ -243,7 +279,7 @@ export function MechanicMap({
             <View style={styles.liveDot} />
             <View>
               <Text style={styles.brandTitle}>REVCHECK</Text>
-              <Text style={styles.brandSubtitle}>Indiranagar • Koramangala</Text>
+              <Text style={styles.brandSubtitle}>Sample mechanics</Text>
             </View>
           </View>
 
@@ -293,8 +329,8 @@ export function MechanicMap({
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Recenter map"
-              onPress={handleRecenter}
+              accessibilityLabel={mode === 'dispatch' ? 'Show the whole route' : 'Use my location'}
+              onPress={() => void handleLocate()}
               style={({ pressed }) => [styles.recenterButton, pressed && styles.pressed]}>
               <RevIcon
                 ios="location.fill"
@@ -308,9 +344,14 @@ export function MechanicMap({
         </View>
 
         {mode !== 'dispatch' && (
-          <View style={styles.hintPill}>
-            <Text style={styles.hintText}>Tap map to move pickup pin • 4 mechanics nearby</Text>
-          </View>
+          <Pressable
+            disabled={pinSource !== 'denied'}
+            accessibilityRole={pinSource === 'denied' ? 'button' : 'text'}
+            accessibilityLiveRegion="polite"
+            onPress={() => void Linking.openSettings()}
+            style={styles.hintPill}>
+            <Text style={styles.hintText}>{pinHint(pinSource, kmToSamples)}</Text>
+          </Pressable>
         )}
       </View>
     </View>
