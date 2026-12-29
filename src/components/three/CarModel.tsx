@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   DirectionalLight,
+  Group,
   HalfFloatType,
   MathUtils,
   PMREMGenerator,
@@ -12,67 +13,68 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import type { EnginePartId } from './engineParts';
-import { buildEngine, buildFloor, fitDistance, floorHeight, tooSlowForShadows } from './engineScene';
-import { shotAt } from './engineStory';
+import type { CarPartId } from './carParts';
+import { buildCar, buildFloor, fitDistance, floorHeight, tooSlowForShadows } from './carScene';
+import { shotAt } from './carStory';
 
 /**
  * What the screen tells the scene. A ref, so gestures and scroll can update it
  * every frame without re-rendering React.
  */
-export interface EngineControls {
-  /** Scroll position in screens; see engineStory.ts. */
+export interface CarControls {
+  /** Scroll position in screens; see carStory.ts. */
   progress: number;
   /** Drag rotation in radians. */
   yaw: number;
   pitch: number;
   /** Crank speed in radians per second; 0 freezes the engine (reduced motion). */
   speed: number;
-  selected: EnginePartId | null;
+  selected: CarPartId | null;
 }
 
 /** What the running scene offers the screen. */
-export interface EngineApi {
+export interface CarApi {
   /** Part under a point in normalised device coordinates (-1..1). */
-  pick: (x: number, y: number) => EnginePartId | null;
+  pick: (x: number, y: number) => CarPartId | null;
   /** Draw a frame when it is not animating continuously. */
   invalidate: () => void;
 }
 
-export interface EngineSceneProps {
-  controls: RefObject<EngineControls>;
+export interface CarSceneProps {
+  controls: RefObject<CarControls>;
   /** Receives the scene's API while it is mounted, and null afterwards. */
-  connect: (api: EngineApi | null) => void;
+  connect: (api: CarApi | null) => void;
   /** Called once, when the first frames are on screen. */
   onReady: () => void;
 }
 
 /** Narrow lens, like a product photograph. */
-export const ENGINE_CAMERA = { position: [0, 1.6, 9] as [number, number, number], fov: 30, near: 0.1, far: 60 };
-const SCALE = 0.95;
-/** On short or wide screens, frame the engine as if the screen were this shape, so it clears the text. */
+export const CAR_CAMERA = { position: [0, 1.6, 9] as [number, number, number], fov: 30, near: 0.1, far: 60 };
+/** On short or wide screens, frame the car as if the screen were this shape, so it clears the text. */
 const WIDEST = 0.5;
 
-export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
+export function CarScene({ controls, connect, onReady }: CarSceneProps) {
   const get = useThree((s) => s.get);
-  const engine = useMemo(() => buildEngine(), []);
+  const car = useMemo(() => buildCar(), []);
   const floor = useMemo(() => buildFloor(), []);
+  const turntable = useRef<Group>(null);
+  const stand = useRef<Group>(null);
   const key = useRef<DirectionalLight>(null);
-  const live = useRef({ angle: 0.5, progress: 0, explode: 0, yaw: 0, pitch: 0, time: 0, frames: 0, ready: false });
+  const live = useRef({ angle: 0.5, progress: 0, yaw: 0, pitch: 0, time: 0, frames: 0, ready: false });
   const frameTimes = useRef<number[] | null>([]);
 
   useEffect(() => {
     connect({
-      pick: (x, y) => engine.pick(x, y, get().camera),
+      pick: (x, y) => car.pick(x, y, get().camera),
       invalidate: () => get().invalidate(),
     });
     return () => {
       connect(null);
       // Free GPU memory when the screen goes away.
-      engine.dispose();
+      car.dispose();
       floor.dispose();
     };
-  }, [connect, engine, floor, get]);
+  }, [connect, car, floor, get]);
 
   useFrame((state, delta) => {
     const c = controls.current;
@@ -90,18 +92,21 @@ export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
     if (s.ready && c.speed > 0) s.time += dt;
 
     const shot = shotAt(s.progress);
-    s.explode = shot.explode;
-    const highlighting = engine.highlight(c.selected ?? shot.focus, dt);
-    const sway = Math.sin(s.time * 0.45) * 0.1; // never quite still, like a turntable
+    const highlighting = car.highlight(c.selected ?? shot.focus, dt);
+    // Never quite still, like a turntable; calmer in close-ups.
+    const sway = Math.sin(s.time * 0.45) * 0.1 * Math.min(1, shot.halfWidth / 1.8);
 
-    engine.setPose(s);
-    engine.turn(shot.yaw + s.yaw + sway, s.pitch);
-    floor.setHeight(-0.55 + floorHeight(shot.explode) * SCALE);
+    car.setPose({ ...shot, angle: s.angle });
+    floor.setHeight(floorHeight(shot.explode));
+    // The turntable spins about the point being looked at, so it stays centred.
+    turntable.current?.rotation.set(s.pitch, shot.yaw + s.yaw + sway, 0);
+    stand.current?.position.set(-shot.at[0], -shot.at[1], -shot.at[2]);
 
     const camera = state.camera as PerspectiveCamera;
     const distance = fitDistance(shot.halfWidth, 0, camera.fov, Math.min(state.viewport.aspect, WIDEST));
-    camera.position.set(0, shot.lookY + distance * shot.tilt, distance * Math.sqrt(1 - shot.tilt * shot.tilt));
-    camera.lookAt(0, shot.lookY, 0);
+    const look = -shot.rise * shot.halfWidth;
+    camera.position.set(0, look + distance * shot.tilt, distance * Math.sqrt(1 - shot.tilt * shot.tilt));
+    camera.lookAt(0, look, 0);
 
     // With reduced motion nothing loops: keep drawing only until things settle.
     const settling = highlighting || Math.abs(s.progress - c.progress) > 0.001 || Math.abs(s.yaw - c.yaw) > 0.001;
@@ -112,7 +117,7 @@ export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
       s.ready = true;
       if (__DEV__) {
         const { calls, triangles } = state.gl.info.render;
-        console.log(`[engine] ${calls} draw calls, ${triangles} triangles per frame`);
+        console.log(`[car] ${calls} draw calls, ${triangles} triangles per frame`);
       }
       onReady();
     }
@@ -130,9 +135,13 @@ export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
 
   return (
     <>
-      <EngineLights keyLight={key} />
-      <primitive object={engine.root} position={[0, -0.55, 0]} scale={SCALE} />
-      <primitive object={floor.mesh} />
+      <CarLights keyLight={key} />
+      <group ref={turntable}>
+        <group ref={stand}>
+          <primitive object={car.root} />
+          <primitive object={floor.mesh} />
+        </group>
+      </group>
     </>
   );
 }
@@ -154,11 +163,11 @@ function canRenderHalfFloat(gl: WebGLRenderer) {
 
 /**
  * Studio lighting: one key light from above for shape, two white rims
- * behind the engine that trace its edges, and a procedural studio room
+ * behind the car that trace its edges, and a procedural studio room
  * (generated in code, no downloaded HDR) for metallic reflections.
  * Neutral only: red is reserved for genuine warnings.
  */
-function EngineLights({ keyLight }: { keyLight: RefObject<DirectionalLight | null> }) {
+function CarLights({ keyLight }: { keyLight: RefObject<DirectionalLight | null> }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
 

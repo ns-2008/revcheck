@@ -19,24 +19,24 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import type { EngineApi, EngineControls } from '@/components/three/EngineModel';
-import { ENGINE_PARTS, enginePart, stepPart, type EnginePartId } from '@/components/three/engineParts';
-import { EngineStage, type StageStatus } from '@/components/three/EngineStage';
-import { EXPLORE, SHOTS } from '@/components/three/engineStory';
+import type { CarApi, CarControls } from '@/components/three/CarModel';
+import { CAR_PARTS, carPart, stepPart, type CarPartId } from '@/components/three/carParts';
+import { CarStage, type StageStatus } from '@/components/three/CarStage';
+import { EXPLORE, SHOTS } from '@/components/three/carStory';
 import { AppText, Button } from '@/components/ui';
 import { palette, spacing } from '@/theme/tokens';
 
 /** Approximate height of the tab bar, used until the page is measured. */
 const TAB_BAR = 64;
 const RAD_PER_PX = 0.01;
-// The engine can be tilted a little, never flipped over.
+// The car can be tilted a little, never flipped over.
 const PITCH_MIN = -0.2;
 const PITCH_MAX = 0.35;
 
 /**
- * Home: a real-time 3D engine fills the screen and stays there while the page
+ * Home: a real-time 3D car fills the screen and stays there while the page
  * scrolls over it. Each screen of scroll is one short chapter, with one camera
- * shot (engineStory.ts), one sentence and at most one button.
+ * shot (carStory.ts), one sentence and at most one button.
  */
 export default function Home() {
   const insets = useSafeAreaInsets();
@@ -44,16 +44,16 @@ export default function Home() {
   const k = useReducedMotion() ? 0 : 1;
   const [page, setPage] = useState({ width: window.width, height: window.height - TAB_BAR });
   const H = page.height;
-  // Titles shrink on small phones, so words never break and the engine stays visible.
+  // Titles shrink on small phones, so words never break and the car stays visible.
   const fit = Math.min(1, page.width / 375, H / 700);
 
-  const controls = useRef<EngineControls>({ progress: 0, yaw: 0, pitch: 0, speed: k ? 2.2 : 0, selected: null });
-  const scene = useRef<EngineApi | null>(null);
-  const connect = useCallback((api: EngineApi | null) => {
+  const controls = useRef<CarControls>({ progress: 0, yaw: 0, pitch: 0, speed: k ? 2.2 : 0, selected: null });
+  const scene = useRef<CarApi | null>(null);
+  const connect = useCallback((api: CarApi | null) => {
     scene.current = api;
   }, []);
   const [status, setStatus] = useState<StageStatus>('loading');
-  const [selected, setSelected] = useState<EnginePartId | null>(null);
+  const [selected, setSelected] = useState<CarPartId | null>(null);
   const [chapter, setChapter] = useState(0);
 
   const scrollY = useSharedValue(0);
@@ -65,7 +65,7 @@ export default function Home() {
     scrollY.value = e.contentOffset.y;
   });
 
-  const select = useCallback((id: EnginePartId | null) => {
+  const select = useCallback((id: CarPartId | null) => {
     controls.current.selected = id;
     scene.current?.invalidate();
     setSelected(id);
@@ -148,19 +148,19 @@ export default function Home() {
     if (e.nativeEvent.actionName === 'decrement') select(stepPart(selected, -1));
   };
 
-  // Dark behind the big titles, lighter where the engine itself is the point.
+  // Dark behind the big titles, lighter where the car itself is the point.
   const shadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value / H, [0, 1, 2, 3, 4], [0.2, 1, 1, 0.4, 1], Extrapolation.CLAMP),
+    opacity: interpolate(scrollY.value / H, [0, 1, 2, 3, 4, 5, 6], [0.2, 1, 1, 1, 1, 0.4, 1], Extrapolation.CLAMP),
   }));
 
-  const part = selected ? enginePart(selected) : null;
+  const part = selected ? carPart(selected) : null;
   const shared = { scrollY, H, k };
 
   return (
     <View style={styles.page} onLayout={(e) => setPage(e.nativeEvent.layout)}>
-      {/* Fixed behind everything: the engine, then soft shade where text sits. */}
+      {/* Fixed behind everything: the car, then soft shade where text sits. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <EngineStage controls={controls} connect={connect} reduceMotion={k === 0} status={status} onStatus={setStatus} />
+        <CarStage controls={controls} connect={connect} reduceMotion={k === 0} status={status} onStatus={setStatus} />
         <LinearGradient colors={['rgba(0,0,0,0.9)', 'rgba(0,0,0,0)']} style={styles.shadeTop} />
         <Animated.View style={[styles.shadeBottom, shadeStyle]}>
           <LinearGradient
@@ -196,13 +196,23 @@ export default function Home() {
               <Button label="Check a warning light" size="lg" onPress={() => router.push('/warning')} fullWidth />
             </Chapter>
 
+            <Chapter {...shared} index={3}>
+              <Copy fit={fit} title={'START\nIT.'} body="Car won't start? Answer a few questions and find the likely cause." />
+              <Button label="It won't start" size="lg" onPress={() => router.push('/triage')} fullWidth />
+            </Chapter>
+
+            <Chapter {...shared} index={4}>
+              <Copy fit={fit} title={'FLAT\nTYRE?'} body="See who could come out to you for a tyre or a tow." />
+              <Button label="Roadside help" size="lg" onPress={() => router.push('/towing')} fullWidth />
+            </Chapter>
+
             <Chapter {...shared} index={EXPLORE}>
               <View
                 accessible
                 accessibilityRole="adjustable"
-                accessibilityLabel="3D model of a four-cylinder engine"
+                accessibilityLabel="3D model of a car"
                 accessibilityHint="Swipe up or down to go through its parts."
-                accessibilityValue={{ text: part ? `${part.name}. ${part.blurb}` : `${ENGINE_PARTS.length} parts` }}
+                accessibilityValue={{ text: part ? `${part.name}. ${part.blurb}` : `${CAR_PARTS.length} parts` }}
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                 onAccessibilityAction={onAccessibilityAction}
                 style={styles.explore}>
@@ -212,16 +222,16 @@ export default function Home() {
                     ? part.blurb
                     : status === 'failed'
                       ? '3D is not available on this device, so this is a still image.'
-                      : 'Drag sideways to turn the engine.'}
+                      : 'Drag sideways to turn the car.'}
                 </AppText>
               </View>
             </Chapter>
 
-            <Chapter {...shared} index={4} last>
+            <Chapter {...shared} index={SHOTS.length - 1} last>
               <Copy fit={fit} title={'GET\nHELP.'} body="Find a mechanic for the job. Listings are sample data for now." />
               <Button label="Find a mechanic" size="lg" onPress={() => router.push('/mechanics')} fullWidth />
               <AppText variant="caption" tone="muted" style={styles.note}>
-                The engine is an illustration, not a scan of your car.
+                The 3D car is an illustration, not a scan of yours.
               </AppText>
             </Chapter>
           </View>

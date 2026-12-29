@@ -8,10 +8,18 @@ import {
   DEFAULT_USER_PIN,
   MECHANICS,
   type DiagnosticResult,
-  type DispatchStatus,
   type Mechanic,
   type VehicleType,
 } from '@/data/revcheck';
+import {
+  advance,
+  confirm,
+  IDLE,
+  lookAgain as searchAgain,
+  SEARCH_STEPS,
+  startSearch,
+  type HelpRequest,
+} from '@/lib/helpRequest';
 
 export interface ActivityEntry {
   id: string;
@@ -47,13 +55,15 @@ interface RevCheckContextValue {
   diagnostic: DiagnosticResult | null;
   recordDiagnostic: (result: DiagnosticResult) => void;
   clearDiagnostic: () => void;
-  isDispatched: boolean;
-  dispatchStatus: DispatchStatus;
   etaSecondsRemaining: number;
   dispatchProgress: number;
-  requestDispatch: (mechanicId?: string, labelOverride?: string) => void;
-  cancelDispatch: () => void;
-  toggleCompleteDispatch: () => void;
+  /** Where a request for help has got to; see lib/helpRequest.ts. */
+  help: HelpRequest;
+  requestHelp: (options?: { mechanicId?: string; trade?: string; label?: string }) => void;
+  lookAgain: () => void;
+  confirmHelp: () => void;
+  cancelHelp: () => void;
+  finishHelp: () => void;
   activityLog: ActivityEntry[];
   diagnosticHistory: DiagnosticRecord[];
   clearHistory: () => void;
@@ -71,8 +81,9 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
   const [userPin, setUserPin] = useState<LatLng>(DEFAULT_USER_PIN);
   const [diagnostic, setDiagnostic] = useState<DiagnosticResult | null>(null);
 
-  const [isDispatched, setIsDispatched] = useState(false);
-  const [dispatchStatus, setDispatchStatus] = useState<DispatchStatus>('en_route');
+  const [help, setHelp] = useState<HelpRequest>(IDLE);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const isDispatched = help.phase === 'booked';
   const [totalEtaSeconds, setTotalEtaSeconds] = useState<number>(MECHANICS[0].etaMinutes * 60);
   const [etaSecondsRemaining, setEtaSecondsRemaining] = useState<number>(
     MECHANICS[0].etaMinutes * 60,
@@ -107,46 +118,32 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
     [selectedMechanicId],
   );
 
-  // Live 1-second ETA countdown while a mechanic is dispatched
+  // The search moves on in stages, wherever the driver is in the app.
   useEffect(() => {
-    if (!isDispatched || dispatchStatus === 'completed' || dispatchStatus === 'arrived') {
-      return;
-    }
+    if (help.phase !== 'searching') return undefined;
+    const t = setTimeout(() => {
+      const next = advance(help, MECHANICS);
+      setHelp(next);
+      if (next.mechanicId) setSelectedMechanicId(next.mechanicId);
+    }, SEARCH_STEPS[help.step]!.ms);
+    return () => clearTimeout(t);
+  }, [help]);
 
-    const timerId = setInterval(() => {
-      setEtaSecondsRemaining((prev) => {
-        const next = Math.max(0, prev - 1);
-        if (next === 0) {
-          setDispatchStatus('arrived');
-        } else if (next <= 45) {
-          setDispatchStatus('arriving');
-        }
-        return next;
-      });
-    }, 1000);
+  // Counts down once a mechanic is confirmed.
+  useEffect(() => {
+    if (!isDispatched) return undefined;
+    const t = setInterval(() => setEtaSecondsRemaining((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [isDispatched]);
 
-    return () => clearInterval(timerId);
-  }, [dispatchStatus, isDispatched]);
-
-  const dispatchProgress = useMemo(() => {
-    if (!isDispatched || totalEtaSeconds <= 0) return 0;
-    if (dispatchStatus === 'completed' || dispatchStatus === 'arrived') return 1;
-    const raw = 1 - etaSecondsRemaining / totalEtaSeconds;
-    return Math.max(0.08, Math.min(1, raw));
-  }, [dispatchStatus, etaSecondsRemaining, isDispatched, totalEtaSeconds]);
+  const dispatchProgress = isDispatched && totalEtaSeconds > 0 ? 1 - etaSecondsRemaining / totalEtaSeconds : 0;
 
   const selectMechanic = useCallback(
+    // Once a search has started, the mechanic comes from the search.
     (id: string) => {
-      setSelectedMechanicId(id);
-      if (isDispatched) {
-        const nextMech = MECHANICS.find((m) => m.id === id) ?? MECHANICS[0];
-        const nextSeconds = nextMech.etaMinutes * 60;
-        setTotalEtaSeconds(nextSeconds);
-        setEtaSecondsRemaining(nextSeconds);
-        setDispatchStatus('en_route');
-      }
+      if (help.phase === 'idle') setSelectedMechanicId(id);
     },
-    [isDispatched],
+    [help.phase],
   );
 
   const recordDiagnostic = useCallback((result: DiagnosticResult) => {
@@ -175,45 +172,46 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
     setDiagnostic(null);
   }, []);
 
-  const requestDispatch = useCallback(
-    (mechanicId?: string, labelOverride?: string) => {
-      const targetId = mechanicId ?? selectedMechanicId;
-      const mech = MECHANICS.find((m) => m.id === targetId) ?? MECHANICS[0];
-      setSelectedMechanicId(mech.id);
-      const initialSeconds = mech.etaMinutes * 60;
-      setTotalEtaSeconds(initialSeconds);
-      setEtaSecondsRemaining(initialSeconds);
-      setDispatchStatus('en_route');
-      setIsDispatched(true);
-      setActivityLog((prev) => [
-        {
-          id: `act-disp-${Date.now()}`,
-          kind: 'dispatch',
-          title: labelOverride ?? `${mech.name} Dispatched • ${mech.specialty}`,
-          subtitle: `${mech.vehicleRig} (${mech.plateNumber}) • ${mech.etaMinutes} mins away`,
-          estimate: diagnostic?.repairEstimate ?? '₹850 – ₹1,400',
-          createdAt: new Date().toISOString(),
-          status: 'Requested (demo)',
-        },
-        ...prev,
-      ]);
-    },
-    [diagnostic?.repairEstimate, selectedMechanicId],
-  );
-
-  const cancelDispatch = useCallback(() => {
-    setIsDispatched(false);
-    setDispatchStatus('en_route');
+  const requestHelp = useCallback((options?: { mechanicId?: string; trade?: string; label?: string }) => {
+    // One request at a time: asking again just returns to the one in progress.
+    setHelp((h) => (h.phase === 'idle' ? startSearch(options) : h));
   }, []);
 
-  const toggleCompleteDispatch = useCallback(() => {
-    setDispatchStatus((prev) => {
-      if (prev === 'completed') {
-        return etaSecondsRemaining === 0 ? 'arrived' : etaSecondsRemaining <= 45 ? 'arriving' : 'en_route';
-      }
-      return 'completed';
-    });
-  }, [etaSecondsRemaining]);
+  const lookAgain = useCallback(() => setHelp(searchAgain), []);
+
+  /** The only place a mechanic is booked: after the driver says yes. */
+  const confirmHelp = useCallback(() => {
+    if (help.phase !== 'found') return;
+    const seconds = selectedMechanic.etaMinutes * 60;
+    const id = `act-disp-${Date.now()}`;
+    setTotalEtaSeconds(seconds);
+    setEtaSecondsRemaining(seconds);
+    setBookingId(id);
+    setHelp(confirm(help));
+    setActivityLog((prev) => [
+      {
+        id,
+        kind: 'dispatch',
+        title: `${help.label}: ${selectedMechanic.name}`,
+        subtitle: `${selectedMechanic.specialty} • ${selectedMechanic.etaMinutes} min away`,
+        estimate: selectedMechanic.specialty,
+        createdAt: new Date().toISOString(),
+        status: 'Confirmed (demo)',
+      },
+      ...prev,
+    ]);
+  }, [help, selectedMechanic]);
+
+  const close = useCallback(
+    (status: string) => {
+      if (bookingId) setActivityLog((prev) => prev.map((a) => (a.id === bookingId ? { ...a, status } : a)));
+      setBookingId(null);
+      setHelp(IDLE);
+    },
+    [bookingId],
+  );
+  const cancelHelp = useCallback(() => close('Cancelled (demo)'), [close]);
+  const finishHelp = useCallback(() => close('Finished (demo)'), [close]);
 
   const addBookingActivity = useCallback((title: string, subtitle: string, estimate: string) => {
     setActivityLog((prev) => [
@@ -251,13 +249,14 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
       diagnostic,
       recordDiagnostic,
       clearDiagnostic,
-      isDispatched,
-      dispatchStatus,
       etaSecondsRemaining,
       dispatchProgress,
-      requestDispatch,
-      cancelDispatch,
-      toggleCompleteDispatch,
+      help,
+      requestHelp,
+      lookAgain,
+      confirmHelp,
+      cancelHelp,
+      finishHelp,
       activityLog,
       addBookingActivity,
     }),
@@ -266,19 +265,20 @@ export function RevCheckProvider({ children }: { children: ReactNode }) {
       clearHistory,
       activityLog,
       addBookingActivity,
-      cancelDispatch,
+      cancelHelp,
       clearDiagnostic,
+      confirmHelp,
       diagnostic,
       dispatchProgress,
-      dispatchStatus,
       etaSecondsRemaining,
-      isDispatched,
+      finishHelp,
+      help,
+      lookAgain,
       recordDiagnostic,
-      requestDispatch,
+      requestHelp,
       selectMechanic,
       selectedMechanic,
       selectedMechanicId,
-      toggleCompleteDispatch,
       userPin,
       vehicleType,
     ],

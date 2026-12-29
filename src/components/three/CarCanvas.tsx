@@ -1,9 +1,9 @@
 import { Canvas } from '@react-three/fiber/native';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 
-import { ENGINE_CAMERA, EngineScene, type EngineSceneProps } from '@/components/three/EngineModel';
+import { CAR_CAMERA, CarScene, type CarSceneProps } from '@/components/three/CarModel';
 
-export type EngineFrameloop = 'always' | 'demand' | 'never';
+export type CarFrameloop = 'always' | 'demand' | 'never';
 
 /**
  * expo-gl always draws at the screen's full density, so a 3x phone would fill
@@ -14,12 +14,12 @@ const MAX_DENSITY = 2;
 const density = Math.min(1, MAX_DENSITY / PixelRatio.get());
 
 /** Native renderer (iOS/Android) via expo-gl. */
-export function EngineCanvas({ frameloop, ...scene }: EngineSceneProps & { frameloop: EngineFrameloop }) {
+export function CarCanvas({ frameloop, ...scene }: CarSceneProps & { frameloop: CarFrameloop }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <View style={styles.capped}>
-        <Canvas shadows="percentage" frameloop={frameloop} camera={ENGINE_CAMERA} pointerEvents="none">
-          <EngineScene {...scene} />
+        <Canvas shadows="percentage" frameloop={frameloop} camera={CAR_CAMERA} pointerEvents="none">
+          <CarScene {...scene} />
         </Canvas>
       </View>
     </View>

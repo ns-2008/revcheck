@@ -3,18 +3,18 @@
 A vehicle diagnostics companion app, built with **Expo SDK 58 / React Native 0.88** and Expo Router. College prototype by Neil.
 
 <p align="center">
-  <img src="docs/screenshots/engine.gif" width="280" alt="A dark 3D four-cylinder engine separating into its parts while the pistons and crankshaft move" />
+  <img src="docs/screenshots/car.gif" width="280" alt="A dark 3D car: the camera flies to the engine, dashboard, battery and wheel, then the car comes apart" />
 </p>
 
-| Home | 3D engine | Warning light | Engine sound |
+| Home | 3D car | Warning light | Engine sound |
 |---|---|---|---|
-| ![Home screen](docs/screenshots/home.png) | ![Exploded engine with the crankshaft selected](docs/screenshots/engine.png) | ![Oil pressure warning explained](docs/screenshots/result.png) | ![Engine sound recorder](docs/screenshots/sound.png) |
+| ![Home screen](docs/screenshots/home.png) | ![The car taken apart with the engine selected](docs/screenshots/car.png) | ![Oil pressure warning explained](docs/screenshots/result.png) | ![Engine sound recorder](docs/screenshots/sound.png) |
 
-| Diagnose | Mechanics | Profile |
-|---|---|---|
-| ![Three choices: it sounds odd, a light came on, it won't start](docs/screenshots/diagnose.png) | ![Mechanics screen with sample listings](docs/screenshots/mechanics.png) | ![Profile screen led by the car](docs/screenshots/profile.png) |
+| Diagnose | Won't start | Finding a mechanic | Profile |
+|---|---|---|---|
+| ![Three choices: it sounds odd, a light came on, it won't start](docs/screenshots/diagnose.png) | ![One question with a start button and three answers](docs/screenshots/wont-start.png) | ![Searching for a mechanic, step by step](docs/screenshots/search.png) | ![Profile screen led by the car](docs/screenshots/profile.png) |
 
-<sub>Captured from the running app in the web preview. The engine is real-time 3D built in code, not a video or a downloaded model.</sub>
+<sub>Captured from the running app in the web preview. The car is real-time 3D built in code, not a video or a downloaded model.</sub>
 
 RevCheck helps a driver understand what their car is telling them and find help. It has a monochrome, premium design and is **honest about every result**: each one is labelled **Measured** (computed from real sensor data), **Estimate** (interpreted by rules or a formula) or **Demo** (pre-written sample data).
 
@@ -24,16 +24,18 @@ RevCheck helps a driver understand what their car is telling them and find help.
 |---|---|
 | **Engine-sound analysis**: records 10 s from the microphone and measures firing frequency (FFT + harmonic summation), rhythm steadiness, loudness and an MFCC fingerprint; estimates idle RPM from the cylinder count | Working: real on-device signal processing, unit-tested |
 | **Warning-light camera**: photographs a dashboard light, reads its colour from the pixels, then the driver matches the symbol to see what it means and what to do | Camera capture works on iPhone and Android. Colour reading and matching are new: unit-tested, not yet tried on a real car. RevCheck does not name the symbol by itself yet: see below |
-| **Interactive 3D engine** (three.js, React Three Fiber, expo-gl): fills Home while scrolling flies the camera through five short chapters; drag to turn it, tap a part to learn what it does | Working in the web preview; phone test of the new version pending |
+| **Interactive 3D car** (three.js, React Three Fiber, expo-gl): scrolling Home flies the camera to the engine, dashboard, battery and wheels, then takes the car apart; drag to turn it, tap a part to learn what it does | Working in the web preview; phone test of the new version pending |
 | **Your location** on the mechanics map | New: unit-tested, phone test pending. The mechanics shown are sample data |
-| **"Won't start" triage**: question-based likely causes | Working (rules, labelled Estimate) |
-| Mechanics, booking, prices, roadside dispatch, map | UI prototype with clearly labelled demo data, no backend |
+| **"Won't start"**: up to three plain questions, one per screen, that lead to a likely cause | Working (rules, labelled Estimate) |
+| **Requesting a mechanic**: searches, offers someone, and books only after the driver confirms | Simulated with sample mechanics, and labelled so |
+| Mechanics, booking, prices, map | UI prototype with clearly labelled demo data, no backend |
 | Activity history, profile and vehicle, persisted on the device | Working |
 
-## How the 3D engine works
+## How the 3D car works
 
-- **Real motion.** Piston height comes from the slider-crank equation, so pistons, rods and crankshaft stay linked at every angle.
-- **Light on the GPU.** Parts are merged by material: 43 draw calls and about 46,000 triangles a frame, shadows included. Resolution is capped at 2x, and slow phones drop shadows instead of frames.
+- **Built from curves.** An original, unbranded coupe. A few curves describe the body, and every panel, lamp and shut line is cut from that one surface.
+- **Real motion.** Under the hood is a working four-cylinder engine. Piston height comes from the slider-crank equation, so pistons, rods and crankshaft stay linked at every angle.
+- **Light on the GPU.** Parts are merged by material: 37 draw calls and about 72,000 triangles a frame with the car closed, shadows included. What cannot be seen is not drawn. Resolution is capped at 2x, and slow phones drop shadows instead of frames.
 - **Draws only when visible.** Rendering stops on another tab or in the background.
 - **Safe to fail.** A still image shows first and stays if 3D cannot start. With Reduce Motion on, nothing moves by itself.
 - **Accessible.** Screen readers can step through the parts and hear what each one does.
@@ -60,8 +62,10 @@ Android APK builds use EAS: `npx eas-cli@latest build -p android --profile previ
 
 ```
 src/app                  screens (Expo Router)
-src/components           UI kit, editorial layout, 3D engine, camera and engine-sound screens
+src/components           UI kit, editorial layout, 3D car, camera and engine-sound screens
 src/lib/audio            DSP and engine-sound analysis
+src/lib/triage.ts        "Won't start" questions and likely causes
+src/lib/helpRequest.ts   search, offer, confirm: the stages of requesting a mechanic
 src/lib/warningLights    warning-light classes and on-device classifier
 tools/warning-lights     dataset licence review and training scripts (Python)
 ```

@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { H, Row, Rows, SectionLabel } from '@/components/editorial';
+import { HelpPanel } from '@/components/revcheck/HelpPanel';
 import { MechanicMap } from '@/components/revcheck/MechanicMap';
-import { SilentTriageWizard } from '@/components/revcheck/SilentTriageWizard';
 import { SubScreenHeader } from '@/components/revcheck/SubScreenHeader';
-import { AppText, Button, SeverityChip, SourceBadge } from '@/components/ui';
+import { AppText, Button, Chips, SeverityChip, SourceBadge } from '@/components/ui';
 import { useRevCheck } from '@/context/RevCheckContext';
 import { resultSeverity, resultSeverityLabel, resultSource } from '@/data/diagnostics';
 import { palette, spacing } from '@/theme/tokens';
@@ -52,7 +52,7 @@ function Lead({ title, body, demo }: { title: string; body: string; demo?: strin
 // ── Result ────────────────────────────────────────────────────────────
 
 export function ResultScreen() {
-  const { diagnostic, requestDispatch } = useRevCheck();
+  const { diagnostic, requestHelp } = useRevCheck();
   if (!diagnostic) {
     return (
       <Shell title="Your result">
@@ -92,7 +92,7 @@ export function ResultScreen() {
         <Button
           label="Find a nearby mechanic"
           onPress={() => {
-            requestDispatch(diagnostic.recommendedMechanicId);
+            requestHelp({ trade: diagnostic.recommendedSpecialty, label: 'Roadside help' });
             router.push('/map');
           }}
           fullWidth
@@ -103,34 +103,10 @@ export function ResultScreen() {
   );
 }
 
-// ── Triage ────────────────────────────────────────────────────────────
-
-export function TriageScreen() {
-  const { recordDiagnostic, requestDispatch } = useRevCheck();
-  return (
-    <Shell title="Won't start">
-      <Lead
-        title="Let's narrow it down"
-        body="A few quick checks based on what you see and hear. The result is a likely cause from your answers, not a measurement."
-      />
-      <View style={styles.inset}>
-        <SilentTriageWizard
-          onBackToScan={() => router.back()}
-          onDiagnosticReady={(d, auto) => {
-            recordDiagnostic(d);
-            if (auto) requestDispatch(d.recommendedMechanicId);
-            else router.push('/result');
-          }}
-        />
-      </View>
-    </Shell>
-  );
-}
-
 // ── Battery ───────────────────────────────────────────────────────────
 
 export function BatteryScreen() {
-  const { mechanics, selectedMechanic, requestDispatch } = useRevCheck();
+  const { requestHelp } = useRevCheck();
   return (
     <Shell title="Battery">
       <Lead
@@ -152,8 +128,7 @@ export function BatteryScreen() {
           label="Request battery help"
           fullWidth
           onPress={() => {
-            const m = mechanics.find((x) => x.specialty.includes('Electrical')) ?? selectedMechanic;
-            requestDispatch(m.id, 'Battery jump-start requested');
+            requestHelp({ trade: 'Electrical', label: 'Battery jump-start' });
             router.push('/map');
           }}
         />
@@ -164,31 +139,71 @@ export function BatteryScreen() {
 
 // ── Booking ───────────────────────────────────────────────────────────
 
+const TIMES = ['09:00', '11:00', '14:00', '16:00', '18:00'].map((t) => ({ value: t, label: t }));
+
+/** The next five days, starting tomorrow. */
+function nextDays() {
+  return Array.from({ length: 5 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i + 1);
+    const label = i === 0 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    return { value: String(i), label };
+  });
+}
+
 export function BookingScreen() {
   const { mechanics, addBookingActivity } = useRevCheck();
+  const [days] = useState(nextDays);
+  const [who, setWho] = useState<string | null>(null);
+  const [day, setDay] = useState('0');
+  const [time, setTime] = useState(TIMES[1]!.value);
+  const [saved, setSaved] = useState(false);
+  const mechanic = mechanics.find((m) => m.id === who);
+  const when = `${days[Number(day)]!.label}, ${time}`;
+
+  if (saved && mechanic) {
+    return (
+      <Shell title="Book a visit">
+        <Lead title="Saved" body={`${mechanic.name}, ${when}. You can see it in Activity.`} demo="Sample booking: the mechanic is not contacted in this version." />
+        <View style={styles.inset}>
+          <Button label="Done" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace('/mechanics'))} />
+        </View>
+      </Shell>
+    );
+  }
   return (
     <Shell title="Book a visit">
-      <Lead
-        title="Plan a visit"
-        body="Choose a specialist. The booking is saved to your activity on this phone."
-        demo="Sample listings: the mechanic is not contacted in this version."
-      />
+      <Lead title="Who, and when?" body="Pick a specialist, then a day and time." demo="Sample listings: the mechanic is not contacted in this version." />
       <Rows>
         {mechanics.map((m, i) => (
           <Row
             key={m.id}
             first={i === 0}
             title={m.name}
-            subtitle={`${m.specialty} · ${m.area} · ★ ${m.rating}`}
-            meta={`${m.etaMinutes} min`}
-            onPress={() => {
-              addBookingActivity(`Visit with ${m.name}`, `${m.specialty} · ${m.area}`, 'Inspection from ₹350');
-              router.back();
-            }}
-            accessibilityHint="Saves a sample booking to your activity"
+            subtitle={`${m.specialty} · ★ ${m.rating}`}
+            meta={m.id === who ? 'Chosen' : undefined}
+            onPress={() => setWho(m.id)}
+            accessibilityLabel={`${m.name}, ${m.specialty}${m.id === who ? ', chosen' : ''}`}
           />
         ))}
       </Rows>
+      <SectionLabel>When</SectionLabel>
+      <View style={[styles.inset, styles.gap]}>
+        <Chips options={days} value={day} onChange={setDay} />
+        <Chips options={TIMES} value={time} onChange={setTime} />
+      </View>
+      <View style={styles.inset}>
+        <Button
+          label={mechanic ? `Book ${mechanic.name}` : 'Choose a specialist'}
+          disabled={!mechanic}
+          fullWidth
+          onPress={() => {
+            if (!mechanic) return;
+            addBookingActivity(`Visit with ${mechanic.name}`, `${mechanic.specialty} · ${mechanic.area}`, when);
+            setSaved(true);
+          }}
+        />
+      </View>
     </Shell>
   );
 }
@@ -224,30 +239,27 @@ export function PricesScreen() {
 
 // ── Map and dispatch ──────────────────────────────────────────────────
 
+/** Map on top, request panel below. Opening it books nothing. */
 export function DispatchScreen({ towing = false }: { towing?: boolean }) {
   const insets = useSafeAreaInsets();
   const c = useRevCheck();
-  const { isDispatched, requestDispatch } = c;
-  useEffect(() => {
-    if (!isDispatched) requestDispatch();
-  }, [isDispatched, requestDispatch]);
-
-  const eta =
-    c.etaSecondsRemaining === 0
-      ? 'Arrived'
-      : `${Math.floor(c.etaSecondsRemaining / 60)}:${String(c.etaSecondsRemaining % 60).padStart(2, '0')}`;
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const idle = c.help.phase === 'idle';
+  const picked = idle ? (c.mechanics.find((m) => m.id === pickedId) ?? null) : null;
 
   return (
     <View style={styles.page}>
-      <SubScreenHeader title={towing ? 'Flat tyre / towing' : 'Nearby mechanics'} subtitle="Indiranagar, Bengaluru" />
+      <SubScreenHeader title={towing ? 'Flat tyre or towing' : 'Mechanics near you'} />
       <View style={styles.map}>
         <MechanicMap
           mechanics={c.mechanics}
-          selectedMechanicId={c.selectedMechanicId}
-          onSelectMechanic={c.selectMechanic}
+          selectedMechanicId={idle ? (pickedId ?? '') : c.help.phase === 'searching' ? '' : c.selectedMechanicId}
+          onSelectMechanic={(id) => {
+            if (idle) setPickedId(id);
+          }}
           userPin={c.userPin}
           onMoveUserPin={c.setUserPin}
-          mode="dispatch"
+          mode={c.help.phase === 'booked' ? 'dispatch' : 'browse'}
           dispatchProgress={c.dispatchProgress}
           etaSecondsRemaining={c.etaSecondsRemaining}
           vehicleType={c.vehicleType}
@@ -255,27 +267,11 @@ export function DispatchScreen({ towing = false }: { towing?: boolean }) {
         />
       </View>
       <View style={[styles.dispatch, { paddingBottom: insets.bottom + spacing.lg }]}>
-        <View style={styles.demoRow}>
-          <SourceBadge source="demo" />
-          <AppText variant="caption" tone="muted" style={styles.flex}>
-            Simulated dispatch: no mechanic is contacted and the arrival time is illustrative.
-          </AppText>
-        </View>
-        <View style={styles.dispatchRow}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{c.selectedMechanic.name}</AppText>
-            <AppText variant="caption" tone="muted">
-              {c.selectedMechanic.specialty} · ★ {c.selectedMechanic.rating}
-            </AppText>
-          </View>
-          <View style={styles.eta}>
-            <AppText style={styles.etaValue}>{eta}</AppText>
-            <AppText variant="overline" tone="muted">
-              {c.etaSecondsRemaining === 0 ? 'STATUS' : 'SAMPLE ETA'}
-            </AppText>
-          </View>
-        </View>
-        <Button label="Cancel request" variant="outline" onPress={c.cancelDispatch} fullWidth />
+        <HelpPanel
+          picked={picked}
+          title={towing ? 'Tyre or tow?' : 'Need a mechanic?'}
+          label={towing ? 'Flat tyre or towing' : 'Roadside help'}
+        />
       </View>
     </View>
   );
@@ -290,16 +286,6 @@ const styles = StyleSheet.create({
   title: { color: palette.white, fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: 1 },
   badges: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   demoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  map: { flex: 1, minHeight: 280 },
-  dispatch: {
-    paddingHorizontal: H,
-    paddingTop: spacing.lg,
-    gap: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.border,
-    backgroundColor: palette.black,
-  },
-  dispatchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  eta: { alignItems: 'flex-end' },
-  etaValue: { color: palette.white, fontSize: 28, lineHeight: 32, fontWeight: '300' },
+  map: { flex: 1, minHeight: 200 },
+  dispatch: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, backgroundColor: palette.black },
 });

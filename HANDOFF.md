@@ -57,7 +57,7 @@ lacks (TFLite), so real warning-light recognition needs a development build:
 ## 2. Design language (implemented)
 
 - **Colours:** black, charcoal, white, muted grey. Red **only** for genuine warnings (critical
-  results). The 3D engine's lighting is neutral: its old red rim light was removed on 2026-12-29. No blue, cyan, mint or colourful gradients.
+  results). The 3D lighting is neutral, and the car's only red is the warning triangle on its dashboard: its old red rim light was removed on 2026-12-29. No blue, cyan, mint or colourful gradients.
 - **Type:** large uppercase titles (800 weight, letter-spaced), overline section labels, light
   (300) numerals for stats.
 - **Structure:** hairline rules instead of boxed cards; full-bleed photos that fade into black on
@@ -89,9 +89,9 @@ lacks (TFLite), so real warning-light recognition needs a development build:
 
 | Phase | What | Key files |
 |---|---|---|
-| 2 | Home: full-screen 3D engine with a five-chapter scroll story (replaced the photo hero on 2026-12-29) | `src/app/(tabs)/index.tsx` |
+| 2 | Home: full-screen 3D car with a seven-chapter scroll story (first built around an engine; the user asked for a car and to keep the transitions, 2026-12-29) | `src/app/(tabs)/index.tsx` |
 | 3 | Scroll-linked parallax (Reanimated, real scroll position, reduced-motion aware) | same |
-| 4 | Real-time 3D inline-four: slider-crank kinematics, scroll explodes it, drag rotates it, studio lighting, fits phone screens | `src/components/three/*` |
+| 4 | Real-time 3D car with a working inline-four under the hood: slider-crank kinematics, scroll flies to each part and takes it apart, drag rotates it, studio lighting, fits phone screens | `src/components/three/*` |
 | 5 | Diagnose, Mechanics, Activity, Profile (rebuilt again on 2026-12-29, see "Tab screens"); credits on their own screen | `src/app/(tabs)/*`, `src/app/credits.tsx` |
 | 6 | Warning-light scanner: camera crash mitigations + on-device TFLite pipeline + Colab training notebook | `WarningLightModal.tsx`, `src/lib/warningLights/*`, `tools/warning-lights/` |
 | 6½ | TFLite loaded lazily so the app runs in Expo Go | `classifier.ts` |
@@ -135,16 +135,20 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 
 ---
 
-### 3D engine (rebuilt 2026-12-29, following the "Build 3D Websites" guide)
-- `engineScene.ts` builds plain three.js objects (testable without a GPU); `EngineModel.tsx` runs the frame loop and lighting;
-  `EngineStage.tsx` decides when to draw, shows the poster and catches failures; the Home screen owns scroll, drag, tap and text.
-- `engineStory.ts` holds one camera shot per Home chapter. Change a shot there, not in the frame loop. Each chapter has one sentence
-  and at most one button: the user asked for Home to stay simple.
+### 3D car (2026-12-29)
+- The user called the scroll transitions "perfect": keep the camera easing in `carStory.ts` (`shotAt`) as it is. Only shots may change.
+- `carBody.ts` is the body as mathematics: curves for height, width and shoulder. Panels, lamps and shut lines are patches of that one
+  surface, so change a curve and everything follows. Original design, no brand or real model.
+- `carScene.ts` assembles the car (testable without a GPU) and owns `setPose({ explode, hood, roof, wheels })`, picking and highlight.
+  `engineScene.ts` is the engine under the hood. `CarModel.tsx` runs the frame loop and lighting; `CarStage.tsx` decides when to draw,
+  shows the poster and catches failures; the Home screen owns scroll, drag, tap and text.
+- `carStory.ts` holds one camera shot per Home chapter. Each chapter has one sentence and at most one button: Home must stay simple.
+- Every geometry goes through `place()` before `merge()`. Mixing indexed and non-indexed pieces makes three.js return nothing.
 - Geometry is merged per part and finish. Materials are shared inside a part, never between parts, or a highlight would leak.
 - Native resolution is capped at 2x by laying the GL view out smaller and scaling it up, because expo-gl ignores `dpr`.
-- `frameloop`: `never` unfocused/backgrounded (the engine fills Home, so it is always on screen there), `demand` with Reduce Motion, otherwise `always`.
-- In dev the console prints `[engine] N draw calls, N triangles per frame` once.
-- `assets/images/engine-poster.png` is a render of this model. Re-render it if the engine's look changes.
+- `frameloop`: `never` unfocused/backgrounded (the car fills Home, so it is always on screen there), `demand` with Reduce Motion, otherwise `always`.
+- In dev the console prints `[car] N draw calls, N triangles per frame` once.
+- `assets/images/car-poster.png` is a render of this model. Re-render it if the car's look changes. `engine-poster.png` is still used on Diagnose.
 - `THREE.Clock` deprecation warning comes from React Three Fiber, not from our code.
 
 ### Tab screens (rebuilt 2026-12-29)
@@ -154,6 +158,17 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 - Motion lives in `src/components/editorial/motion.tsx`: `BigTitle` (lines slide up), `Rise` (eases in when scrolled into view),
   `Parallax`, `Press` and `Band`. `Rise` must be a direct child of the page, or be on screen from the start, because it uses its own
   position to decide when to appear. With Reduce Motion things fade but do not move.
+
+### Requesting a mechanic (2026-12-29)
+- Rule from the user: a request must never book instantly. `helpRequest.ts` is the sequence: searching (about 9 s, cancellable) → found →
+  the driver confirms → on the way. "Find someone else" searches again without the person passed over.
+- Every entry point calls `requestHelp()` from the context. `confirmHelp()` is the only place that books or writes to Activity.
+- The map used to start a booking as soon as it opened, which also hid the "use my location" arrow. It now opens for browsing.
+- Booking a visit asks for a person, a day and a time before saving.
+
+### Won't start (2026-12-29)
+One question per screen, nothing pre-selected, tapping an answer moves on. `triage.ts` stops asking as soon as the answers point
+somewhere (1 to 3 questions). The old invented "95% Confidence" and voltage figures were removed here and from the demo samples.
 
 ### Warning light without a model (2026-12-29)
 Photo → crop → `lampColour.ts` reads red/amber/green/blue from the pixels (labelled **Measured**), or says it is unclear →
@@ -170,7 +185,8 @@ and the map says how far away they are. A new native build is needed before loca
 
 - Mechanic listings, ratings, ETAs, dispatch tracking, bookings, prices, verification and deposits — sample data, no backend; "Demo data" / "Simulated dispatch" shown.
 - Warning-light and engine **demo samples** (pre-written results, labelled Demo; activity entries end "(demo)").
-- Triage ("Won't start") gives a likely cause from the user's answers — rules, labelled Estimate.
+- "Won't start" gives a likely cause from the user's answers — rules, labelled Estimate. No readings, no confidence figures.
+- The mechanic search is timed steps over the sample list. Nobody is contacted.
 - OBD-II: not implemented; the screen says "No adapter connected".
 
 ---
@@ -196,14 +212,16 @@ src/app/                 engine, warning, triage, battery, booking, prices, map,
                          credits, vehicle, profile-edit, obd, mechanic/[id], design-system (dev)
 src/components/editorial Shared editorial kit
 src/components/revcheck  EngineSoundScreen, WarningLightModal (scanner), ServiceScreens,
-                         SubScreenHeader, MechanicMap(.web), SilentTriageWizard, VehicleHero, Icon
-src/components/three     EngineStage, EngineModel, EngineCanvas(.web), engineScene, engineStory, engineParts, kinematics
+                         HelpPanel, TriageScreen, TriageArt, SubScreenHeader, MechanicMap(.web), VehicleHero, Icon
+src/components/three     CarStage, CarModel, CarCanvas(.web), carScene, carBody, carStory, carParts, engineScene, meshKit, kinematics
 src/components/ui        AppText, Button, Badge/SeverityChip/SourceBadge, …
 src/lib/audio            dsp.ts, engineAnalysis.ts (+ tests)
 src/lib/warningLights    classes.ts, lampColour.ts, symbolMatch.ts, classifier.ts(.web), modelAsset.ts
 src/lib/location.ts      One-off foreground position
+src/lib/triage.ts        Won't start questions and results
+src/lib/helpRequest.ts   Stages of requesting a mechanic
 src/data                 revcheck.ts, diagnostics.ts (labelling rules), vehicles.ts, credits.ts
-src/__tests__            engine scene, lamp colour, location, model-output and labelling tests
+src/__tests__            3D car, request and Won't start flows, lamp colour, location, model-output and labelling tests
 docs/screenshots         README images, captured from the web preview
 tools/warning-lights     train_warning_lights.ipynb (+ .py source)
 tools/brand              make-icons.ps1 (code-drawn monochrome icon set)

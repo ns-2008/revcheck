@@ -23,7 +23,7 @@ const VERIFICATION_CHECKS = [
 export default function MechanicProfile() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { mechanics, requestDispatch } = useRevCheck();
+  const { mechanics, requestHelp } = useRevCheck();
   const m = mechanics.find((x) => x.id === id);
 
   if (!m) {
@@ -95,7 +95,7 @@ export default function MechanicProfile() {
             label="Request roadside help"
             fullWidth
             onPress={() => {
-              requestDispatch(m.id);
+              requestHelp({ mechanicId: m.id });
               router.push('/map');
             }}
           />

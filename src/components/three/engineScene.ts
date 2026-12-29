@@ -1,27 +1,7 @@
-import {
-  Color,
-  CylinderGeometry,
-  DataTexture,
-  DoubleSide,
-  Group,
-  LinearFilter,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  Raycaster,
-  TorusGeometry,
-  Vector2,
-  type BufferGeometry,
-  type Camera,
-  type Object3D,
-} from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
 
-import type { EnginePartId } from './engineParts';
 import { CRANK_R, PHASE, pistonHeight, ROD_L } from './kinematics';
+import { casting, merge, place, QUARTER, rod } from './meshKit';
 
 /**
  * An original, code-built inline-four engine (no third-party model), as plain
@@ -47,42 +27,10 @@ const FINISHES = {
   steel: { color: '#929394', metalness: 1, roughness: 0.32 },
   silver: { color: '#c6c7c8', metalness: 1, roughness: 0.24 },
   gloss: { color: '#16171a', metalness: 0.6, roughness: 0.2 },
+  liner: { color: '#929394', metalness: 1, roughness: 0.32, side: DoubleSide }, // open tubes, seen from inside
   seal: { color: '#1a1b1d', metalness: 0.8, roughness: 0.4 },
 } as const;
 type Finish = keyof typeof FINISHES;
-
-interface Placement {
-  at?: readonly [number, number, number];
-  rx?: number;
-  rz?: number;
-}
-
-/** Position a geometry, then drop its index so any two can be merged. */
-function place(geometry: BufferGeometry, { at = [0, 0, 0], rx = 0, rz = 0 }: Placement = {}) {
-  if (rz) geometry.rotateZ(rz);
-  if (rx) geometry.rotateX(rx);
-  geometry.translate(at[0], at[1], at[2]);
-  if (!geometry.index) return geometry;
-  const flat = geometry.toNonIndexed();
-  geometry.dispose();
-  return flat;
-}
-
-function merge(parts: BufferGeometry[]) {
-  const merged = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  return merged;
-}
-
-/** Bevelled box: the rounded edges are what catch the rim light. */
-const casting = (w: number, h: number, d: number, bevel = 0.035) => new RoundedBoxGeometry(w, h, d, 2, bevel);
-const rod = (r: number, h: number, segments = 24) => new CylinderGeometry(r, r, h, segments);
-const QUARTER = Math.PI / 2;
-
-interface PartMaterial {
-  material: MeshStandardMaterial;
-  base: Color;
-}
 
 export interface EnginePose {
   /** Crank angle in radians. */
@@ -94,39 +42,22 @@ export interface EnginePose {
 export interface Engine {
   root: Group;
   setPose: (pose: EnginePose) => void;
-  turn: (yaw: number, pitch: number) => void;
-  /** Ease the highlight toward the selected part. Returns true while still changing. */
-  highlight: (selected: EnginePartId | null, dt: number) => boolean;
-  /** Part under a point in normalised device coordinates (-1..1), or null. */
-  pick: (x: number, y: number, camera: Camera) => EnginePartId | null;
   dispose: () => void;
 }
 
 export function buildEngine(): Engine {
   const root = new Group();
-  const geometries: BufferGeometry[] = [];
-  const parts = new Map<EnginePartId, { group: Group; materials: Map<Finish, PartMaterial>; focus: number }>();
+  const geometries = new Set<BufferGeometry>();
+  const materials = new Map<Finish, MeshStandardMaterial>();
 
-  const part = (id: EnginePartId) => {
+  const part = () => {
     const group = new Group();
-    group.userData.part = id;
     root.add(group);
-    const entry = { group, materials: new Map<Finish, PartMaterial>(), focus: 0 };
-    parts.set(id, entry);
-
-    // Materials are shared inside a part but not between parts, so highlighting
-    // one part cannot light up another.
     const add = (geometry: BufferGeometry, finish: Finish, parent: Object3D = group) => {
-      let m = entry.materials.get(finish);
-      if (!m) {
-        const material = new MeshStandardMaterial({ ...FINISHES[finish], emissive: '#ffffff', emissiveIntensity: 0 });
-        m = { material, base: material.color.clone() };
-        entry.materials.set(finish, m);
-      }
-      if (!geometries.includes(geometry)) geometries.push(geometry);
-      const mesh = new Mesh(geometry, m.material);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      let material = materials.get(finish);
+      if (!material) materials.set(finish, (material = new MeshStandardMaterial(FINISHES[finish])));
+      geometries.add(geometry);
+      const mesh = new Mesh(geometry, material);
       parent.add(mesh);
       return mesh;
     };
@@ -134,7 +65,7 @@ export function buildEngine(): Engine {
   };
 
   // ── Cylinder block: walls open at the top to show the bores ──
-  const block = part('block');
+  const block = part();
   block.add(
     merge([
       place(casting(3.7, 1.25, 0.16), { at: [0, 0.62, 0.42] }),
@@ -156,11 +87,11 @@ export function buildEngine(): Engine {
         place(new TorusGeometry(BORE + 0.035, 0.02, 8, 36), { at: [x, 1.255, 0], rx: QUARTER }),
       ]),
     ),
-    'steel',
-  ).material.side = DoubleSide; // liners are open tubes, seen from inside
+    'liner',
+  );
 
   // ── Crankshaft: main journal, webs, pins, front pulley ──
-  const crank = part('crank');
+  const crank = part();
   const onThrow = (g: BufferGeometry, x: number, y: number, phase: number, rz = 0) =>
     place(place(g, { at: [x, y, 0], rz }), { rx: phase });
   crank.add(
@@ -192,7 +123,7 @@ export function buildEngine(): Engine {
     place(rod(0.11, 0.1), { rz: QUARTER }),
     place(rod(0.135, 0.12), { at: [0, -ROD_L, 0], rz: QUARTER }),
   ]);
-  const pistons = part('pistons');
+  const pistons = part();
   const cylinders = CYL_X.map((x) => {
     const piston = new Group();
     piston.position.x = x;
@@ -203,7 +134,7 @@ export function buildEngine(): Engine {
   });
 
   // ── Cylinder head with valve springs, spark plugs and exhaust ports ──
-  const head = part('head');
+  const head = part();
   head.add(
     merge([
       place(casting(3.8, 0.42, 1.05)),
@@ -223,7 +154,7 @@ export function buildEngine(): Engine {
   );
 
   // ── Cam cover with ribs, plug caps and bolts ──
-  const cover = part('cover');
+  const cover = part();
   cover.add(
     merge([
       place(casting(3.7, 0.22, 0.95, 0.07)),
@@ -242,7 +173,7 @@ export function buildEngine(): Engine {
   );
 
   // ── Oil pan ──
-  const pan = part('pan');
+  const pan = part();
   pan.add(
     merge([
       place(casting(3.6, 0.08, 1.0, 0.03), { at: [0, 0.14, 0] }),
@@ -267,98 +198,11 @@ export function buildEngine(): Engine {
     });
   };
 
-  const turn = (yaw: number, pitch: number) => {
-    root.rotation.set(pitch, yaw, 0);
-  };
-
-  const highlight = (selected: EnginePartId | null, dt: number) => {
-    let moving = false;
-    parts.forEach((p, id) => {
-      // 1 = selected, 0 = neutral, -1 = another part is selected.
-      const target = selected === null ? 0 : selected === id ? 1 : -1;
-      if (p.focus === target) return;
-      p.focus = MathUtils.damp(p.focus, target, 9, dt);
-      if (Math.abs(p.focus - target) < 0.005) p.focus = target;
-      else moving = true;
-      const lift = Math.max(0, p.focus);
-      const dim = Math.max(0, -p.focus);
-      p.materials.forEach(({ material, base }) => {
-        material.color.copy(base).multiplyScalar(1 + lift * 0.55 - dim * 0.6);
-        material.emissiveIntensity = lift * 0.012;
-      });
-    });
-    return moving;
-  };
-
-  const raycaster = new Raycaster();
-  const point = new Vector2();
-  const pick = (x: number, y: number, camera: Camera): EnginePartId | null => {
-    root.updateMatrixWorld();
-    camera.updateMatrixWorld();
-    raycaster.setFromCamera(point.set(x, y), camera);
-    // The hit is a child mesh, so walk up to the group that names the part.
-    let o: Object3D | null = raycaster.intersectObject(root, true)[0]?.object ?? null;
-    while (o && !o.userData.part) o = o.parent;
-    return (o?.userData.part as EnginePartId | undefined) ?? null;
-  };
-
   const dispose = () => {
     geometries.forEach((g) => g.dispose());
-    parts.forEach((p) => p.materials.forEach(({ material }) => material.dispose()));
+    materials.forEach((m) => m.dispose());
   };
 
   setPose({ angle: 0, explode: 0 });
-  return { root, setPose, turn, highlight, pick, dispose };
-}
-
-/** Lowest point of the engine for a given pose, where the floor belongs. */
-export const floorHeight = (explode: number) => -0.85 - explode * 1.95;
-
-/**
- * Soft pool of light with a contact shadow in the middle. A painted shadow
- * costs one draw call, where a real-time floor shadow would be lost on black.
- */
-export function buildFloor() {
-  const size = 64;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const r = Math.min(1, Math.hypot((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5) * 2);
-      const pool = (1 - r) ** 2;
-      const contact = 1 - MathUtils.smoothstep(r, 0.1, 0.55);
-      const i = (y * size + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = Math.round(255 * pool * (1 - contact * 0.92));
-    }
-  }
-  const texture = new DataTexture(data, size, size);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearFilter;
-  texture.needsUpdate = true;
-  const material = new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.55, depthWrite: false });
-  const geometry = new PlaneGeometry(9, 5).rotateX(-QUARTER);
-  const mesh = new Mesh(geometry, material);
-  return {
-    mesh,
-    setHeight: (y: number) => {
-      mesh.position.y = y;
-    },
-    dispose: () => {
-      geometry.dispose();
-      material.dispose();
-      texture.dispose();
-    },
-  };
-}
-
-/** Camera distance that fits a box of the given half-size, whatever the screen shape. */
-export function fitDistance(halfWidth: number, halfHeight: number, fovDegrees: number, aspect: number) {
-  const tan = Math.tan(MathUtils.degToRad(fovDegrees) / 2);
-  return Math.max(halfHeight / tan, halfWidth / (tan * Math.max(aspect, 0.01)));
-}
-
-/** Drop shadows when the average frame is slower than about 40 fps. */
-export function tooSlowForShadows(frameSeconds: number[]) {
-  if (frameSeconds.length === 0) return false;
-  return frameSeconds.reduce((a, b) => a + b, 0) / frameSeconds.length > 1 / 40;
+  return { root, setPose, dispose };
 }

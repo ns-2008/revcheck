@@ -4,11 +4,11 @@ import { Component, useEffect, useState, type ReactNode, type RefObject } from '
 import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { EngineCanvas } from '@/components/three/EngineCanvas';
-import type { EngineApi, EngineControls } from '@/components/three/EngineModel';
+import { CarCanvas } from '@/components/three/CarCanvas';
+import type { CarApi, CarControls } from '@/components/three/CarModel';
 
 /** A still of this same model, rendered by the app itself. */
-const POSTER = require('@/assets/images/engine-poster.png');
+const POSTER = require('@/assets/images/car-poster.png');
 
 /** Give the page time to appear before starting the 3D. */
 const START_DELAY_MS = 250;
@@ -41,21 +41,21 @@ function useAppActive() {
 }
 
 /**
- * Runs the 3D engine only when someone can see it.
+ * Runs the 3D car only when someone can see it.
  * - Poster first; the live scene fades in once it has drawn its first frames.
  * - Rendering stops on another tab or in the background.
  * - With reduced motion it draws a frame only when something changes.
  * - If 3D cannot start, the poster stays.
  */
-export function EngineStage({
+export function CarStage({
   controls,
   connect,
   reduceMotion,
   status,
   onStatus,
 }: {
-  controls: RefObject<EngineControls>;
-  connect: (api: EngineApi | null) => void;
+  controls: RefObject<CarControls>;
+  connect: (api: CarApi | null) => void;
   reduceMotion: boolean;
   status: StageStatus;
   onStatus: (s: StageStatus) => void;
@@ -89,7 +89,7 @@ export function EngineStage({
     <View style={StyleSheet.absoluteFill}>
       {started ? (
         <RenderGuard onError={() => onStatus('failed')}>
-          <EngineCanvas controls={controls} connect={connect} frameloop={frameloop} onReady={() => onStatus('ready')} />
+          <CarCanvas controls={controls} connect={connect} frameloop={frameloop} onReady={() => onStatus('ready')} />
         </RenderGuard>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, styles.poster, posterStyle]} pointerEvents="none">

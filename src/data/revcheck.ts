@@ -1,8 +1,7 @@
 import type { LatLng, MapStyleElement, Region } from 'react-native-maps';
 
 export type VehicleType = 'car' | 'bike';
-export type SheetMode = 'scan' | 'triage' | 'dispatch';
-export type DispatchStatus = 'en_route' | 'arriving' | 'arrived' | 'completed';
+export type SheetMode = 'browse' | 'dispatch';
 
 export interface Mechanic {
   id: string;
@@ -194,7 +193,7 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
     source: 'acoustic',
     badgeText: 'NORMAL IDLE',
     isCritical: false,
-    detectedFault: 'Quiet / Normal Idle — 96% Confidence',
+    detectedFault: 'Quiet / Normal Idle',
     frequencySignature: '68 Hz – 190 Hz steady combustion hum',
     repairEstimate: '₹0 • No repair required',
     severity: 'Healthy • Engine acoustics within baseline spec',
@@ -210,7 +209,7 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
     source: 'acoustic',
     badgeText: 'CRITICAL / DETECTED',
     isCritical: true,
-    detectedFault: 'Timing Chain / Valve Knock — 92% Confidence',
+    detectedFault: 'Timing Chain / Valve Knock',
     frequencySignature: '1.3 kHz rhythmic metallic impulse spikes',
     repairEstimate: '₹2,400 – ₹4,200 parts + labor',
     severity: 'High • Avoid high RPM; mobile inspection advised',
@@ -226,7 +225,7 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
     source: 'acoustic',
     badgeText: 'CRITICAL / DETECTED',
     isCritical: true,
-    detectedFault: 'Alternator Serpentine Belt Slippage — 94% Confidence',
+    detectedFault: 'Alternator Serpentine Belt Slippage',
     frequencySignature: '2.4 kHz sustained high-pitched squeal',
     repairEstimate: '₹850 – ₹1,400 parts + labor',
     severity: 'Moderate • Inspect tensioner & rib wear today',
@@ -242,7 +241,7 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
     source: 'acoustic',
     badgeText: 'CRITICAL / DETECTED',
     isCritical: true,
-    detectedFault: 'Exhaust Manifold / Muffler Leak — 91% Confidence',
+    detectedFault: 'Exhaust Manifold / Muffler Leak',
     frequencySignature: '410 Hz sustained low-band resonance',
     repairEstimate: '₹1,200 – ₹2,100 parts + labor',
     severity: 'Moderate • Exhaust blowby & fuel trim drift',
@@ -254,7 +253,6 @@ export const ACOUSTIC_SCENARIOS: DiagnosticResult[] = [
       'Why It Flagged: Sustained low-band rumble elevates cabin noise and skews downstream O2 sensor readings during city idling.',
   },
 ];
-
 
 export interface WarningLightPreset {
   id: string;
@@ -273,7 +271,7 @@ export const WARNING_LIGHT_PRESETS: WarningLightPreset[] = [
       source: 'vision',
       badgeText: 'CRITICAL / DETECTED',
       isCritical: true,
-      detectedFault: 'Alternator Charge Circuit Fault — 94% Confidence',
+      detectedFault: 'Alternator Charge Circuit Fault',
       frequencySignature: 'Cluster Red Battery Lamp (< 12.4V)',
       repairEstimate: '₹850 – ₹1,800 parts + labor',
       severity: 'High • Vehicle may stall once battery drains',
@@ -294,7 +292,7 @@ export const WARNING_LIGHT_PRESETS: WarningLightPreset[] = [
       source: 'vision',
       badgeText: 'CRITICAL / DETECTED',
       isCritical: true,
-      detectedFault: 'O2 Sensor / Exhaust Lean Trim — 91% Confidence',
+      detectedFault: 'O2 Sensor / Exhaust Lean Trim',
       frequencySignature: 'OBD-II MIL Steady Amber Lamp',
       repairEstimate: '₹1,650 – ₹2,800 parts + labor',
       severity: 'Moderate • Fuel economy reduced ~14%',
@@ -315,7 +313,7 @@ export const WARNING_LIGHT_PRESETS: WarningLightPreset[] = [
       source: 'vision',
       badgeText: 'CRITICAL / DETECTED',
       isCritical: true,
-      detectedFault: 'Front Wheel Speed Sensor Fault — 89% Confidence',
+      detectedFault: 'Front Wheel Speed Sensor Fault',
       frequencySignature: 'Cluster ABS Amber Warning Lamp',
       repairEstimate: '₹1,100 – ₹2,200 parts + labor',
       severity: 'Moderate • Anti-lock braking disabled',
@@ -328,174 +326,6 @@ export const WARNING_LIGHT_PRESETS: WarningLightPreset[] = [
     },
   },
 ];
-
-export interface TriageStepOption {
-  id: string;
-  label: string;
-  detail: string;
-}
-
-export interface TriageStep {
-  stepNumber: 1 | 2 | 3;
-  id: 'battery' | 'relay' | 'fuel_spark';
-  title: string;
-  subtitle: string;
-  prompt: string;
-  badge: string;
-  cardTheme: 'violet' | 'amber' | 'peach';
-  options: TriageStepOption[];
-}
-
-export const SILENT_TRIAGE_STEPS: TriageStep[] = [
-  {
-    stepNumber: 1,
-    id: 'battery',
-    title: 'Battery / No Crank',
-    subtitle: '12V Power & Terminal Health',
-    prompt: 'What happens when you turn the key or press Start?',
-    badge: 'STEP 1 • ELECTRICAL',
-    cardTheme: 'violet',
-    options: [
-      {
-        id: 'bat-dead',
-        label: 'Total Blackout',
-        detail: 'No dash lights, no horn, cabin dome light is off',
-      },
-      {
-        id: 'bat-clicks',
-        label: 'Dim Dash + Rapid Clicks',
-        detail: 'Headlights dim sharply with fast clicking sounds',
-      },
-      {
-        id: 'bat-bright',
-        label: 'Dash Bright — Proceed to Relay',
-        detail: 'Cluster & headlights look normal, engine stays silent',
-      },
-    ],
-  },
-  {
-    stepNumber: 2,
-    id: 'relay',
-    title: 'Starter Relay',
-    subtitle: 'Solenoid & Fuse Box Check',
-    prompt: 'Do you hear a click near the hood or under the seat?',
-    badge: 'STEP 2 • STARTER CIRCUIT',
-    cardTheme: 'amber',
-    options: [
-      {
-        id: 'rel-single-click',
-        label: 'Single Loud Clunk',
-        detail: 'One heavy click on ignition, starter motor won’t spin',
-      },
-      {
-        id: 'rel-silent',
-        label: 'Faint Click or Dead Silent',
-        detail: 'Relay clicks softly or zero sound from engine bay',
-      },
-      {
-        id: 'rel-cranks',
-        label: 'Starter Spins Strongly',
-        detail: 'Engine turns over normally — check Fuel / Spark next',
-      },
-    ],
-  },
-  {
-    stepNumber: 3,
-    id: 'fuel_spark',
-    title: 'Fuel / Spark Issue',
-    subtitle: 'Combustion & Ignition Check',
-    prompt: 'How does the engine behave while cranking?',
-    badge: 'STEP 3 • FUEL & IGNITION',
-    cardTheme: 'peach',
-    options: [
-      {
-        id: 'fuel-no-prime',
-        label: 'No Fuel Pump Hum',
-        detail: 'Silent tank on key-on; cranks freely without firing',
-      },
-      {
-        id: 'fuel-spark-weak',
-        label: 'Strong Crank, No Ignition',
-        detail: 'Faint fuel odor from exhaust but zero combustion',
-      },
-      {
-        id: 'fuel-sputter',
-        label: 'Catches & Immediately Stalls',
-        detail: 'Fires for 1–2 seconds then dies at idle',
-      },
-    ],
-  },
-];
-
-export function buildTriageDiagnostic(selections: Record<string, string>): DiagnosticResult {
-  const batteryChoice = selections.battery ?? 'bat-bright';
-  const relayChoice = selections.relay ?? 'rel-cranks';
-  const fuelChoice = selections.fuel_spark ?? 'fuel-spark-weak';
-
-  if (batteryChoice === 'bat-dead' || batteryChoice === 'bat-clicks') {
-    return {
-      id: 'diag-triage-battery',
-      source: 'triage',
-      badgeText: 'CRITICAL / DETECTED',
-      isCritical: true,
-      detectedFault: '12V Battery Discharge / Terminal Corrosion — 95% Confidence',
-      frequencySignature: 'Silent Triage • Step 1 Voltage Drop (< 10.8V)',
-      repairEstimate: '₹450 jump-start / ₹3,800 – ₹5,400 battery swap',
-      severity: 'Critical • Immobilized at pin; mobile boost unit ready',
-      recommendedSpecialty: 'Electrical & Alternator',
-      recommendedMechanicId: 'mech-imran',
-      summary:
-        batteryChoice === 'bat-dead'
-          ? 'Complete electrical blackout points to a deeply discharged 12V cell or blown main fusible link.'
-          : 'Dimming dash with rapid solenoid chatter confirms insufficient cranking amps from the battery.',
-      explanation:
-        'Triage Verdict: Imran can arrive with a portable lithium jump-pack, load tester, and fresh Amaron/Exide replacement battery.',
-    };
-  }
-
-  if (relayChoice === 'rel-single-click' || relayChoice === 'rel-silent') {
-    return {
-      id: 'diag-triage-relay',
-      source: 'triage',
-      badgeText: 'CRITICAL / DETECTED',
-      isCritical: true,
-      detectedFault: 'Starter Relay / Solenoid Contact Failure — 91% Confidence',
-      frequencySignature: 'Silent Triage • Step 2 Starter Circuit Open',
-      repairEstimate: '₹650 – ₹1,850 relay / brush service',
-      severity: 'High • Starter motor not engaging flywheel',
-      recommendedSpecialty: 'Electrical & Alternator',
-      recommendedMechanicId: 'mech-imran',
-      summary:
-        relayChoice === 'rel-single-click'
-          ? 'Single heavy solenoid clunk with bright dash indicates pitted starter copper contacts or seized pinion.'
-          : 'Bright cluster with silent starter points to a faulty starter relay, clutch/neutral safety switch, or fuse.',
-      explanation:
-        'Triage Verdict: Avoid repeated crank attempts that overheat the relay coil. Imran carries universal 4-pin/5-pin relays and multimeter probes.',
-    };
-  }
-
-  return {
-    id: 'diag-triage-fuel',
-    source: 'triage',
-    badgeText: 'CRITICAL / DETECTED',
-    isCritical: true,
-    detectedFault:
-      fuelChoice === 'fuel-no-prime'
-        ? 'Fuel Pump Relay / Pressure Loss — 90% Confidence'
-        : 'Ignition Coil / Spark Delivery Fault — 89% Confidence',
-    frequencySignature: 'Silent Triage • Step 3 Crank-No-Start',
-    repairEstimate: '₹950 – ₹2,600 parts + labor',
-    severity: 'High • Engine cranks cleanly but lacks fuel or spark',
-    recommendedSpecialty: 'Engine & Exhaust',
-    recommendedMechanicId: 'mech-ramesh',
-    summary:
-      fuelChoice === 'fuel-no-prime'
-        ? 'Healthy cranking without the 2-second tank prime hum points to a blown fuel pump fuse, relay, or clogged filter.'
-        : 'Strong cranking without catching indicates fouled spark plugs, failing ignition coil pack, or crank sensor fault.',
-    explanation:
-      'Triage Verdict: Stop cranking to prevent flooding the catalytic converter. Ramesh brings spark testers, OBD-II live data, and fuel pressure gauges.',
-  };
-}
 
 /** Dark map style matching the app palette (name kept for existing imports). */
 export const LIGHT_MAP_STYLE: MapStyleElement[] = [

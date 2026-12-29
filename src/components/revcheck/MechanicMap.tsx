@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline, type LatLng, type MapPressEvent } from 'react-native-maps';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RevIcon } from '@/components/revcheck/Icon';
 import {
@@ -67,7 +66,6 @@ export function MechanicMap({
   onChangeVehicleType,
 }: MechanicMapProps) {
   const mapRef = useRef<MapView | null>(null);
-  const insets = useSafeAreaInsets();
   const [pinSource, setPinSource] = useState<PinSource>('sample');
 
   const selectedMechanic = useMemo(
@@ -90,24 +88,24 @@ export function MechanicMap({
     if (mode === 'dispatch' && mapRef.current) {
       mapRef.current.fitToCoordinates([selectedMechanic.coordinate, userPin], {
         edgePadding: {
-          top: insets.top + 110,
+          top: 110,
           right: 48,
-          bottom: 360,
+          bottom: 40,
           left: 48,
         },
         animated: true,
       });
     }
-  }, [insets.top, mode, selectedMechanic.coordinate, userPin]);
+  }, [mode, selectedMechanic.coordinate, userPin]);
 
   const handleLocate = async () => {
     if (!mapRef.current || pinSource === 'locating') return;
     if (mode === 'dispatch') {
       mapRef.current.fitToCoordinates([liveMechanicCoordinate, userPin], {
         edgePadding: {
-          top: insets.top + 110,
+          top: 110,
           right: 48,
-          bottom: 360,
+          bottom: 40,
           left: 48,
         },
         animated: true,
@@ -209,7 +207,7 @@ export function MechanicMap({
 
         {/* 4 Live Mobile Mechanic Pins with Custom Badges */}
         {mechanics.map((mechanic) => {
-          const isSelected = mechanic.id === selectedMechanic.id;
+          const isSelected = mechanic.id === selectedMechanicId;
           const isDispatchedOther = mode === 'dispatch' && !isSelected;
           if (isDispatchedOther) return null;
 
@@ -273,7 +271,7 @@ export function MechanicMap({
       </MapView>
 
       {/* Top Floating Bright Cream & Violet HUD */}
-      <View pointerEvents="box-none" style={[styles.topHud, { paddingTop: insets.top + 8 }]}>
+      <View pointerEvents="box-none" style={[styles.topHud, { paddingTop: 10 }]}>
         <View style={styles.brandRow}>
           <View style={styles.brandPill}>
             <View style={styles.liveDot} />

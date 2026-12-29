@@ -1,19 +1,19 @@
 import { Canvas } from '@react-three/fiber';
 
-import { ENGINE_CAMERA, EngineScene, type EngineSceneProps } from '@/components/three/EngineModel';
+import { CAR_CAMERA, CarScene, type CarSceneProps } from '@/components/three/CarModel';
 
-export type EngineFrameloop = 'always' | 'demand' | 'never';
+export type CarFrameloop = 'always' | 'demand' | 'never';
 
 /** Web renderer via WebGL. The parent mounts it in the browser only, never during server rendering. */
-export function EngineCanvas({ frameloop, ...scene }: EngineSceneProps & { frameloop: EngineFrameloop }) {
+export function CarCanvas({ frameloop, ...scene }: CarSceneProps & { frameloop: CarFrameloop }) {
   return (
     <Canvas
       shadows="percentage"
       frameloop={frameloop}
-      camera={ENGINE_CAMERA}
+      camera={CAR_CAMERA}
       dpr={[1, 2]}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      <EngineScene {...scene} />
+      <CarScene {...scene} />
     </Canvas>
   );
 }

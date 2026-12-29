@@ -12,30 +12,34 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | Typecheck (`tsc`) and lint | CLI | ✅ |
 | Unit tests (28): DSP on synthetic engine signals, kinematics, model-output rules, result labelling | `npm test` | ✅ |
 | All screens render in the black-and-white design at 375×812 | Web preview | ✅ |
-| Home story: five chapters, camera moves, buttons, four phone sizes from 320 to 430 wide | Headless browser | ✅ 2026-12-29 |
+| Home story: seven chapters, camera moves, buttons, 320 and 375 wide | Headless browser | ✅ 2026-12-29 |
 | Demo samples recorded and labelled "(demo)" | Web preview | ✅ |
 | Credits screen lists every photo, author, licence and link | Web preview | ✅ |
 
-| Unit tests (59), including part picking, draw-call budget, lamp colour and location | `npm test` | ✅ 2026-12-29 |
-| 3D engine: tap, drag momentum, vertical swipe still scrolls, zero drawing on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
+| Unit tests (69), including car picking and draw-call budget, the mechanic search, every Won't start path, lamp colour and location | `npm test` | ✅ 2026-12-29 |
+| 3D car: tap all six parts, drag momentum, vertical swipe still scrolls, zero drawing on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
 | All 16 buttons on Diagnose, Mechanics, Activity and Profile open the right screen; filled and empty history; 320-wide phone | Headless browser | ✅ 2026-12-29 |
+| Mechanic request from the map, a result, battery help, towing and a mechanic's page: searches first, saves nothing before Confirm, cancel works | Headless browser | ✅ 2026-12-29 |
+| Won't start: three questions, Back, result page, 320-wide phone | Headless browser | ✅ 2026-12-29 |
 | iOS and Android bundles compile with the new code | `expo export` | ✅ 2026-12-29 |
 
 ## Now — new work to check on iPhone in Expo Go (2026-12-29)
 
 | # | Check | Expected | Status |
 |---|---|---|---|
-| N1 | Open the app, then scroll Home slowly to the end | The 3D engine fills the screen at once. The camera moves through five chapters and the text eases in and out | ⬜ |
+| N1 | Open the app, then scroll Home slowly to the end | The 3D car fills the screen at once. The camera visits the engine, dashboard, battery and wheel, the car comes apart, then the rear view, and the text eases in and out | ⬜ |
 | N2 | Drag sideways, let go | It keeps turning and slows down. Swiping up or down still scrolls the page | ⬜ |
 | N3 | On "Tap a part", tap each part | It lights up, the others dim, and its name appears. Tap again to clear | ⬜ |
 | N4 | Metal looks like metal, not black | Reflections depend on the phone's GPU; there is a fallback | ⬜ |
-| N5 | Smoothness and heat after a minute; lock and unlock the phone on Home | No stutter, no crash, engine resumes | ⬜ |
-| N6 | Settings → Accessibility → Motion → Reduce Motion, reopen the app | Engine is still until dragged, tapped or scrolled | ⬜ |
+| N5 | Smoothness and heat after a minute; lock and unlock the phone on Home | No stutter, no crash, car resumes | ⬜ |
+| N6 | Settings → Accessibility → Motion → Reduce Motion, reopen the app | Car is still until dragged, tapped or scrolled | ⬜ |
 | N7 | Warning light: photograph a **red** and an **amber** lit symbol in a real car | "Red light in your photo" / "Amber light in your photo", labelled Measured. Note any wrong colour | ⬜ |
 | N8 | Warning light: photograph something with no lamp | "No clear lamp colour" | ⬜ |
 | N9 | Match a symbol | Result page with meaning and advice, "matched by you", Estimate | ⬜ |
 | N10 | Map → arrow → Allow | Pin moves to where you really are; says how far the samples are | ⬜ |
 | N12 | Diagnose, Mechanics, Activity, Profile: scroll and switch tabs | Titles slide in, sections ease in, photos drift, buttons sink when pressed. No stutter, nothing stays invisible | ⬜ |
+| N13 | Mechanics → map → Request a mechanic | Nothing is booked on opening. It searches for about 9 seconds, offers someone, and books only after Confirm. Try Cancel and Find someone else | ⬜ |
+| N14 | Diagnose → It won't start | One question at a time with a moving picture; the answer moves on by itself; the result says "Likely…" with no percentage | ⬜ |
 | N11 | Map → deny location | Says it is not allowed; tapping opens Settings | ⬜ |
 
 ## Milestone 1 — Expo Go on iPhone
@@ -44,7 +48,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 |---|---|---|---|
 | 1 | App opens; black splash; dark status bar | New icon only shows in a dev build, not Expo Go | ⬜ |
 | 2 | Home scroll is smooth; reduce-motion respected | Settings → Accessibility → Motion | ⬜ |
-| 3 | 3D engine renders via expo-gl; drag rotates, vertical scroll still works | First native run of R3F/expo-gl; studio reflections use PMREM, which may be unsupported on some GL contexts (falls back to lights only) | ⬜ |
+| 3 | 3D car renders via expo-gl; drag rotates, vertical scroll still works | First native run of R3F/expo-gl; studio reflections use PMREM, which may be unsupported on some GL contexts (falls back to lights only) | ⬜ |
 | 4 | Engine sound: microphone permission prompt and denial path | | ⬜ |
 | 5 | Engine sound: live spectrum moves while recording | | ⬜ |
 | 6 | Engine sound: real idle → RPM close to the car's tachometer | Choose the right cylinder count. Compare several cars; note distance and phone model | ⬜ |
@@ -55,7 +59,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | 10a | Replaced by N7 | | — |
 | 10b | Warning light: deny camera, then the screen offers "Open settings"; allow in Settings and return | | ⬜ |
 | 10c | Warning light: leave and reopen the scanner 5 times; no freeze or black preview | | ⬜ |
-| 11 | Map (react-native-maps on iOS = Apple Maps) renders, pins, dispatch panel labelled simulated | | ⬜ |
+| 11 | Map (react-native-maps on iOS = Apple Maps) renders, pins, request panel labelled Demo data | | ⬜ |
 | 12 | Every tab and pushed screen: safe areas, text sizes, no clipped text | | ⬜ |
 | 13 | Persistence: history, profile and vehicle survive an app restart | | ⬜ |
 
@@ -79,7 +83,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | A2 | `react-native-fast-tflite` loads under the New Architecture | Directory metadata says "untested on New Architecture" | ⬜ |
 | A3 | Photo → crop → decode → inference runs and is fast enough (<1 s) | Crop now maps the on-screen reticle to photo pixels (cover scaling); confirm on Android camera aspect ratios | ⬜ |
 | A4 | Engine sound on Android microphones (sample rate actually delivered, low-frequency response) | | ⬜ |
-| A5 | 3D engine performance and shadows on mid-range Android GPUs | | ⬜ |
+| A5 | 3D car performance and shadows on mid-range Android GPUs | | ⬜ |
 | A6 | Adaptive icon, themed (monochrome) icon, black splash | | ⬜ |
 | A7 | Release build still starts (earlier R8/WorkManager fix kept) | | ⬜ |
 
