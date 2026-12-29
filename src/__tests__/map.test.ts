@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { pinHint } from '@/lib/mapHint';
+import { DEFAULT_USER_PIN, MECHANICS } from '@/data/revcheck';
+import { distanceKm } from '@/lib/location';
+import { isFarFromSamples, pinHint, samplesAround } from '@/lib/mapHint';
 import { fit, metresToPixels, project, TILE, tilesAround, unproject } from '@/lib/mercator';
 
 const BENGALURU = { latitude: 12.9716, longitude: 77.5946 };
@@ -51,10 +53,23 @@ describe('map maths', () => {
     expect(metresToPixels(metres, BENGALURU.latitude, 15)).toBeCloseTo(b.x - a.x, 0);
   });
 
-  it('says honestly when the sample mechanics are nowhere near', () => {
-    expect(pinHint('found', 3)).toBe('Your location · Sample mechanics');
-    expect(pinHint('found', 7300)).toMatch(/7,300 km away, in Bengaluru/);
-    expect(pinHint('denied', 0)).toMatch(/Settings/);
-    expect(pinHint('denied', 0, true)).not.toMatch(/Settings/);
+  it('leaves the sample mechanics alone near Bengaluru', () => {
+    expect(samplesAround(MECHANICS, BENGALURU)).toBe(MECHANICS);
+  });
+
+  it('places them around a driver far away, at the same distances, and says so', () => {
+    const london = { latitude: 51.5072, longitude: -0.1276 };
+    samplesAround(MECHANICS, london).forEach((m, i) => {
+      const original = distanceKm(MECHANICS[i]!.coordinate, DEFAULT_USER_PIN);
+      expect(Math.abs(distanceKm(m.coordinate, london) - original)).toBeLessThan(0.1);
+      expect(m.routeToPin).toHaveLength(MECHANICS[i]!.routeToPin.length);
+    });
+    expect(pinHint('found', isFarFromSamples(london))).toBe('Your location · Sample mechanics, placed around you');
+    expect(pinHint('found', isFarFromSamples(BENGALURU))).toBe('Your location · Sample mechanics');
+  });
+
+  it('only mentions phone settings on a phone', () => {
+    expect(pinHint('denied', false)).toMatch(/Settings/);
+    expect(pinHint('denied', false, true)).not.toMatch(/Settings/);
   });
 });

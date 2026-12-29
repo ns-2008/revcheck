@@ -176,8 +176,28 @@ the driver picks the symbol (`symbolMatch.ts`, drawings in `SymbolIcon.tsx`) →
 **Estimate** and "matched by you". Works in Expo Go. When a model is installed it runs first, and the list is the fallback.
 
 ### Location (2026-12-29)
-`src/lib/location.ts` (expo-location, foreground only) is used by the arrow on the map. Mechanics stay sample data in Bengaluru,
-and the map says how far away they are. A new native build is needed before location works in the Android APK.
+`src/lib/location.ts` (expo-location, foreground only) is used by the arrow on the map. Mechanics stay sample data. More than
+40 km from Bengaluru they are placed around the driver (`samplesAround`), and the map says so. A new native build is needed before location works in the Android APK.
+
+### Web demo (2026-12-29)
+- Live at https://ns-2008.github.io/revcheck/ from the `gh-pages` branch, which holds only the built files. The owner wants it to open
+  with no account, and the app itself to adapt to the screen (not a phone frame on a laptop).
+- `node scripts/build-web-demo.js` builds `dist/`; `app.config.js` adds the `/revcheck` folder when it runs. To publish, commit `dist/` to
+  `gh-pages`. `404.html` is a copy of the app, so a reloaded or shared screen address works.
+- `useWide()` decides between the phone layout and the wide one (laptops, landscape). Wide: `TopNav`, `Columns`, text on the left of the
+  3D car (`setViewOffset` in `CarModel.tsx`), map beside the request panel. `shotAt()` and the scroll story are unchanged.
+- `microphone.web.ts` is our own microphone stream, because expo-audio has none for browsers. Echo, noise and gain processing are off.
+
+### Map without Google (2026-12-29)
+- Android crashed on the map because react-native-maps needs a paid-account Google key. `TileMap.tsx` draws OpenStreetMap tiles itself
+  and is used on Android and the web. iPhone keeps Apple Maps in `MechanicMap.ios.tsx`.
+- react-native-maps is left out of Android builds, and TFLite and Nitro out of all builds, through `expo.autolinking` in package.json.
+- OpenStreetMap's rules: keep the credit visible, keep the app's User-Agent, no bulk downloads. Fine for a demo, not for heavy traffic.
+
+### Android safety (2026-12-29)
+- The scanner loaded the TFLite engine on opening even with no model. It no longer does. Photo size on Android is kept near 1920x1080.
+- `gpuGuard.ts`: two starts in a row where the 3D never drew mean the phone cannot run it, and Home keeps the still picture.
+- The December APK is older than nearly all of the app's animations. None of this has run on an Android phone yet.
 
 ---
 
@@ -195,7 +215,7 @@ and the map says how far away they are. A new native build is needed before loca
 
 See [TESTING-TRACKER.md](TESTING-TRACKER.md) for the full list. Headlines:
 - No trained warning-light model yet, so symbols are matched by the driver: waiting for our own dashboard photos (see `tools/warning-lights/COLLECTING_PHOTOS.md`).
-- Camera crash fix and recognition untested on a physical Android device.
+- Android: the new map, camera, 3D and animations are untested on a physical device (A1, A5, A8, A9 in the tracker).
 - Engine-sound recording path untested with a real microphone (maths is unit-tested).
 - `react-native-fast-tflite` is flagged "untested on New Architecture" by React Native Directory metadata (it is Nitro-based; verify in the dev build).
 - `npm audit`: critical `cross-spawn` and moderate `minimatch` inside Expo CLI tooling (pre-existing, not shipped in the app).
@@ -212,7 +232,7 @@ src/app/                 engine, warning, triage, battery, booking, prices, map,
                          credits, vehicle, profile-edit, obd, mechanic/[id], design-system (dev)
 src/components/editorial Shared editorial kit
 src/components/revcheck  EngineSoundScreen, WarningLightModal (scanner), ServiceScreens,
-                         HelpPanel, TriageScreen, TriageArt, SubScreenHeader, MechanicMap(.web), VehicleHero, Icon
+                         HelpPanel, TriageScreen, TriageArt, SubScreenHeader, MechanicMap(.ios), TileMap, TopNav, VehicleHero, Icon
 src/components/three     CarStage, CarModel, CarCanvas(.web), carScene, carBody, carStory, carParts, engineScene, meshKit, kinematics
 src/components/ui        AppText, Button, Badge/SeverityChip/SourceBadge, …
 src/lib/audio            dsp.ts, engineAnalysis.ts (+ tests)
@@ -224,6 +244,7 @@ src/data                 revcheck.ts, diagnostics.ts (labelling rules), vehicles
 src/__tests__            3D car, request and Won't start flows, lamp colour, location, model-output and labelling tests
 docs/screenshots         README images, captured from the web preview
 tools/warning-lights     train_warning_lights.ipynb (+ .py source)
+tools/web-demo           Link preview card and icons for the web demo
 tools/brand              make-icons.ps1 (code-drawn monochrome icon set)
 ```
 

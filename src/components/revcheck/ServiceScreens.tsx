@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { AppText, Button, Chips, SeverityChip, SourceBadge } from '@/components/
 import { useRevCheck } from '@/context/RevCheckContext';
 import { resultSeverity, resultSeverityLabel, resultSource } from '@/data/diagnostics';
 import { useWide } from '@/hooks/useWide';
+import { samplesAround } from '@/lib/mapHint';
 import { palette, spacing } from '@/theme/tokens';
 
 /**
@@ -247,6 +248,7 @@ export function DispatchScreen({ towing = false }: { towing?: boolean }) {
   const c = useRevCheck();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const idle = c.help.phase === 'idle';
+  const mechanics = useMemo(() => samplesAround(c.mechanics, c.userPin), [c.mechanics, c.userPin]);
   const picked = idle ? (c.mechanics.find((m) => m.id === pickedId) ?? null) : null;
 
   return (
@@ -255,7 +257,7 @@ export function DispatchScreen({ towing = false }: { towing?: boolean }) {
       <View style={[styles.split, wide && styles.splitWide]}>
         <View style={styles.map}>
           <MechanicMap
-            mechanics={c.mechanics}
+            mechanics={mechanics}
             selectedMechanicId={idle ? (pickedId ?? '') : c.help.phase === 'searching' ? '' : c.selectedMechanicId}
             onSelectMechanic={(id) => {
               if (idle) setPickedId(id);

@@ -22,6 +22,11 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | Mechanic request from the map, a result, battery help, towing and a mechanic's page: searches first, saves nothing before Confirm, cancel works | Headless browser | ✅ 2026-12-29 |
 | Won't start: three questions, Back, result page, 320-wide phone | Headless browser | ✅ 2026-12-29 |
 | iOS and Android bundles compile with the new code | `expo export` | ✅ 2026-12-29 |
+| Unit tests (78), adding the map maths and camera safety | `npm test` | ✅ 2026-12-29 |
+| Public web build: all 18 screens opened by direct link at 360, 390, 412, 768, 844 (landscape), 1366, 1440 and 1920 wide, no errors | Headless Edge | ✅ 2026-12-29 |
+| Web map: drag, wheel, pinch, zoom buttons, move the car, request to "on the way"; location allowed and denied | Headless Edge, mouse and touch | ✅ 2026-12-29 |
+| Web microphone: a generated engine sound at 820 RPM measured as 820 RPM | Headless Edge, sound file as microphone. Not a real engine | ✅ 2026-12-29 |
+| Web camera: a drawn amber symbol read as amber | Headless Edge, video file as camera. Not a real dashboard | ✅ 2026-12-29 |
 
 ## Now — new work to check on iPhone in Expo Go (2026-12-29)
 
@@ -36,11 +41,19 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | N7 | Warning light: photograph a **red** and an **amber** lit symbol in a real car | "Red light in your photo" / "Amber light in your photo", labelled Measured. Note any wrong colour | ⬜ |
 | N8 | Warning light: photograph something with no lamp | "No clear lamp colour" | ⬜ |
 | N9 | Match a symbol | Result page with meaning and advice, "matched by you", Estimate | ⬜ |
-| N10 | Map → arrow → Allow | Pin moves to where you really are; says how far the samples are | ⬜ |
+| N10 | Map → arrow → Allow | Pin moves to where you really are; far from Bengaluru it says the samples are "placed around you" | ⬜ |
 | N12 | Diagnose, Mechanics, Activity, Profile: scroll and switch tabs | Titles slide in, sections ease in, photos drift, buttons sink when pressed. No stutter, nothing stays invisible | ⬜ |
 | N13 | Mechanics → map → Request a mechanic | Nothing is booked on opening. It searches for about 9 seconds, offers someone, and books only after Confirm. Try Cancel and Find someone else | ⬜ |
 | N14 | Diagnose → It won't start | One question at a time with a moving picture; the answer moves on by itself; the result says "Likely…" with no percentage | ⬜ |
 | N11 | Map → deny location | Says it is not allowed; tapping opens Settings | ⬜ |
+
+## Web demo on real devices
+
+| # | Check | Status |
+|---|---|---|
+| W1 | iPhone Safari: Home scrolls smoothly, 3D car shows, record a sound, take a photo, map | ⬜ |
+| W2 | Android Chrome: the same | ⬜ |
+| W3 | Opened from inside the LinkedIn app: pages work; camera and microphone may be refused with a clear message | ⬜ |
 
 ## Milestone 1 — Expo Go on iPhone
 
@@ -78,13 +91,14 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | # | Check | Notes | Status |
 |---|---|---|---|
 | A0 | Preview APK (EAS build 71378267) installed on the owner's Android phone: app works (reported 2026-12-08) | Individual items below not yet checked one by one | ✅ |
-| A8 | **Map screen does not open on Android** (preview APK) | Known issue, deferred by the owner. Likely Google Maps API key / react-native-maps config on Android | ❌ deferred |
+| A8 | **Map screen does not open on Android** (preview APK) | Cause: Google Maps without a key. Replaced by our own OpenStreetMap map. Check: open, drag, pinch, request a mechanic | ⬜ new APK |
 | A1 | Original camera crash is gone | Fixes: expo-camera plugin, no fullscreen Modal, capture only after `onCameraReady`, mount errors surfaced. If it still crashes, capture `adb logcat` | ⬜ |
-| A2 | `react-native-fast-tflite` loads under the New Architecture | Directory metadata says "untested on New Architecture" | ⬜ |
+| A2 | `react-native-fast-tflite` loads under the New Architecture | Left out of builds until there is a model | ⛔ needs a model |
 | A3 | Photo → crop → decode → inference runs and is fast enough (<1 s) | Crop now maps the on-screen reticle to photo pixels (cover scaling); confirm on Android camera aspect ratios | ⬜ |
 | A4 | Engine sound on Android microphones (sample rate actually delivered, low-frequency response) | | ⬜ |
 | A5 | 3D car performance and shadows on mid-range Android GPUs | | ⬜ |
 | A6 | Adaptive icon, themed (monochrome) icon, black splash | | ⬜ |
+| A9 | Animations: titles slide in, sections rise, tabs shift, buttons sink, Home car follows the scroll | If nothing moves, check Settings → Accessibility → Remove animations, and battery saver | ⬜ |
 | A7 | Release build still starts (earlier R8/WorkManager fix kept) | | ⬜ |
 
 ## Real-world validation (beyond device testing)

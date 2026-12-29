@@ -5,14 +5,14 @@ import { RevIcon } from '@/components/revcheck/Icon';
 import { MapPin, TileMap, type MapView } from '@/components/revcheck/TileMap';
 import { AppText } from '@/components/ui/AppText';
 import { interpolateAlongRoute, type Mechanic, type SheetMode, type VehicleType } from '@/data/revcheck';
-import { distanceKm, findMyLocation, type Coordinate } from '@/lib/location';
-import { pinHint, type PinSource } from '@/lib/mapHint';
+import { findMyLocation, type Coordinate } from '@/lib/location';
+import { isFarFromSamples, pinHint, type PinSource } from '@/lib/mapHint';
 import { fit } from '@/lib/mercator';
 import { palette, spacing } from '@/theme/tokens';
 
 /**
  * The mechanics map on Android and the web. iPhones use Apple Maps, in
- * MechanicMap.ios.tsx. Mechanics are sample data in Bengaluru.
+ * MechanicMap.ios.tsx. Mechanics are sample data.
  */
 interface MechanicMapProps {
   mechanics: Mechanic[];
@@ -69,11 +69,11 @@ export function MechanicMap({
     setPinSource(result.status);
     if (result.status !== 'found') return;
     onMoveUserPin(result.coordinate);
-    setChosen({ center: result.coordinate, zoom: 14 });
+    // Back to the overview: the driver and every mechanic around them.
+    setChosen(null);
   };
 
   const eta = `${Math.floor(etaSecondsRemaining / 60)}:${String(etaSecondsRemaining % 60).padStart(2, '0')}`;
-  const km = distanceKm(userPin, mechanics[0]?.coordinate ?? userPin);
 
   return (
     <View style={styles.page} onLayout={(e) => setSize(e.nativeEvent.layout)}>
@@ -128,7 +128,7 @@ export function MechanicMap({
             accessibilityLiveRegion="polite"
             onPress={() => void Linking.openSettings()}
             style={styles.hint}>
-            <AppText style={styles.hintText}>{pinHint(pinSource, km, web)}</AppText>
+            <AppText style={styles.hintText}>{pinHint(pinSource, isFarFromSamples(userPin), web)}</AppText>
           </Pressable>
         )}
         <Pressable

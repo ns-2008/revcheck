@@ -12,8 +12,8 @@ import {
   type SheetMode,
   type VehicleType,
 } from '@/data/revcheck';
-import { distanceKm, findMyLocation } from '@/lib/location';
-import { pinHint, type PinSource } from '@/lib/mapHint';
+import { findMyLocation } from '@/lib/location';
+import { isFarFromSamples, pinHint, type PinSource } from '@/lib/mapHint';
 
 interface MechanicMapProps {
   mechanics: Mechanic[];
@@ -95,7 +95,6 @@ export function MechanicMap({
     mapRef.current?.animateToRegion({ ...result.coordinate, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 550);
   };
 
-  const kmToSamples = distanceKm(userPin, BENGALURU_REGION);
 
   const handleMapPress = (event: MapPressEvent) => {
     if (mode === 'dispatch') return;
@@ -323,7 +322,7 @@ export function MechanicMap({
             accessibilityLiveRegion="polite"
             onPress={() => void Linking.openSettings()}
             style={styles.hintPill}>
-            <Text style={styles.hintText}>{pinHint(pinSource, kmToSamples)}</Text>
+            <Text style={styles.hintText}>{pinHint(pinSource, isFarFromSamples(userPin))}</Text>
           </Pressable>
         )}
       </View>
