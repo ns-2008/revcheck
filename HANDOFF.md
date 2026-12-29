@@ -89,7 +89,7 @@ lacks (TFLite), so real warning-light recognition needs a development build:
 
 | Phase | What | Key files |
 |---|---|---|
-| 2 | Cinematic Home hero (licensed greyscale photo, frameless) | `src/app/(tabs)/index.tsx` |
+| 2 | Home: full-screen 3D engine with a five-chapter scroll story (replaced the photo hero on 2026-12-29) | `src/app/(tabs)/index.tsx` |
 | 3 | Scroll-linked parallax (Reanimated, real scroll position, reduced-motion aware) | same |
 | 4 | Real-time 3D inline-four: slider-crank kinematics, scroll explodes it, drag rotates it, studio lighting, fits phone screens | `src/components/three/*` |
 | 5 | Diagnose, Mechanics, Activity, Profile redesigned; credits on their own screen | `src/app/(tabs)/*`, `src/app/credits.tsx` |
@@ -137,10 +137,12 @@ iOS/Android/web, and expo-audio is included in Expo Go. Records 10 s at 48 kHz. 
 
 ### 3D engine (rebuilt 2026-12-29, following the "Build 3D Websites" guide)
 - `engineScene.ts` builds plain three.js objects (testable without a GPU); `EngineModel.tsx` runs the frame loop and lighting;
-  `EngineStage.tsx` decides when to draw, shows the poster and catches failures; `EngineSection.tsx` owns scroll, drag, tap and text.
+  `EngineStage.tsx` decides when to draw, shows the poster and catches failures; the Home screen owns scroll, drag, tap and text.
+- `engineStory.ts` holds one camera shot per Home chapter. Change a shot there, not in the frame loop. Each chapter has one sentence
+  and at most one button: the user asked for Home to stay simple.
 - Geometry is merged per part and finish. Materials are shared inside a part, never between parts, or a highlight would leak.
 - Native resolution is capped at 2x by laying the GL view out smaller and scaling it up, because expo-gl ignores `dpr`.
-- `frameloop`: `never` off-screen/unfocused/backgrounded, `demand` with Reduce Motion, otherwise `always`.
+- `frameloop`: `never` unfocused/backgrounded (the engine fills Home, so it is always on screen there), `demand` with Reduce Motion, otherwise `always`.
 - In dev the console prints `[engine] N draw calls, N triangles per frame` once.
 - `assets/images/engine-poster.png` is a render of this model. Re-render it if the engine's look changes.
 - `THREE.Clock` deprecation warning comes from React Three Fiber, not from our code.
@@ -187,7 +189,7 @@ src/app/                 engine, warning, triage, battery, booking, prices, map,
 src/components/editorial Shared editorial kit
 src/components/revcheck  EngineSoundScreen, WarningLightModal (scanner), ServiceScreens,
                          SubScreenHeader, MechanicMap(.web), SilentTriageWizard, VehicleHero, Icon
-src/components/three     EngineSection, EngineStage, EngineModel, EngineCanvas(.web), engineScene, engineParts, kinematics
+src/components/three     EngineStage, EngineModel, EngineCanvas(.web), engineScene, engineStory, engineParts, kinematics
 src/components/ui        AppText, Button, Badge/SeverityChip/SourceBadge, …
 src/lib/audio            dsp.ts, engineAnalysis.ts (+ tests)
 src/lib/warningLights    classes.ts, lampColour.ts, symbolMatch.ts, classifier.ts(.web), modelAsset.ts

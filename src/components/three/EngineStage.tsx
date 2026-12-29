@@ -11,7 +11,7 @@ import type { EngineApi, EngineControls } from '@/components/three/EngineModel';
 const POSTER = require('@/assets/images/engine-poster.png');
 
 /** Give the page time to appear before starting the 3D. */
-const START_DELAY_MS = 600;
+const START_DELAY_MS = 250;
 /** No frame after this long means 3D is not working here. */
 const GIVE_UP_MS = 12_000;
 
@@ -43,21 +43,19 @@ function useAppActive() {
 /**
  * Runs the 3D engine only when someone can see it.
  * - Poster first; the live scene fades in once it has drawn its first frames.
- * - Rendering stops when scrolled away, on another tab, or in the background.
+ * - Rendering stops on another tab or in the background.
  * - With reduced motion it draws a frame only when something changes.
  * - If 3D cannot start, the poster stays.
  */
 export function EngineStage({
   controls,
   connect,
-  inView,
   reduceMotion,
   status,
   onStatus,
 }: {
   controls: RefObject<EngineControls>;
   connect: (api: EngineApi | null) => void;
-  inView: boolean;
   reduceMotion: boolean;
   status: StageStatus;
   onStatus: (s: StageStatus) => void;
@@ -85,9 +83,7 @@ export function EngineStage({
 
   const posterStyle = useAnimatedStyle(() => ({ opacity: poster.value }));
 
-  // Draw off-screen until the first frames exist, so scrolling to the engine never stutters.
-  const drawing = awake && (inView || status === 'loading');
-  const frameloop = !drawing ? 'never' : reduceMotion ? 'demand' : 'always';
+  const frameloop = !awake ? 'never' : reduceMotion ? 'demand' : 'always';
 
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -97,7 +93,7 @@ export function EngineStage({
         </RenderGuard>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, styles.poster, posterStyle]} pointerEvents="none">
-        <Image source={POSTER} style={StyleSheet.absoluteFill} contentFit="contain" />
+        <Image source={POSTER} style={StyleSheet.absoluteFill} contentFit="cover" />
       </Animated.View>
     </View>
   );

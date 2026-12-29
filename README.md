@@ -20,7 +20,7 @@ RevCheck helps a driver understand what their car is telling them and find help.
 |---|---|
 | **Engine-sound analysis**: records 10 s from the microphone and measures firing frequency (FFT + harmonic summation), rhythm steadiness, loudness and an MFCC fingerprint; estimates idle RPM from the cylinder count | Working: real on-device signal processing, unit-tested |
 | **Warning-light camera**: photographs a dashboard light, reads its colour from the pixels, then the driver matches the symbol to see what it means and what to do | Camera capture works on iPhone and Android. Colour reading and matching are new: unit-tested, not yet tried on a real car. RevCheck does not name the symbol by itself yet: see below |
-| **Interactive 3D engine** (three.js, React Three Fiber, expo-gl): scroll to take it apart, drag to turn it, tap a part to learn what it does | Working |
+| **Interactive 3D engine** (three.js, React Three Fiber, expo-gl): fills Home while scrolling flies the camera through five short chapters; drag to turn it, tap a part to learn what it does | Working in the web preview; phone test of the new version pending |
 | **Your location** on the mechanics map | New: unit-tested, phone test pending. The mechanics shown are sample data |
 | **"Won't start" triage**: question-based likely causes | Working (rules, labelled Estimate) |
 | Mechanics, booking, prices, roadside dispatch, map | UI prototype with clearly labelled demo data, no backend |
@@ -30,7 +30,7 @@ RevCheck helps a driver understand what their car is telling them and find help.
 
 - **Real motion.** Piston height comes from the slider-crank equation, so pistons, rods and crankshaft stay linked at every angle.
 - **Light on the GPU.** Parts are merged by material: 43 draw calls and about 46,000 triangles a frame, shadows included. Resolution is capped at 2x, and slow phones drop shadows instead of frames.
-- **Draws only when visible.** Rendering stops when the engine is scrolled away, on another tab, or in the background.
+- **Draws only when visible.** Rendering stops on another tab or in the background.
 - **Safe to fail.** A still image shows first and stays if 3D cannot start. With Reduce Motion on, nothing moves by itself.
 - **Accessible.** Screen readers can step through the parts and hear what each one does.
 

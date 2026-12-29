@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { InstancedMesh, Mesh, PerspectiveCamera, Vector3 } from 'three';
 
 import { ENGINE_PARTS, stepPart } from '@/components/three/engineParts';
+import { EXPLORE, shotAt, SHOTS } from '@/components/three/engineStory';
 import { buildEngine, fitDistance, tooSlowForShadows } from '@/components/three/engineScene';
 
 function meshes() {
@@ -84,5 +85,24 @@ describe('fitting and quality', () => {
     expect(tooSlowForShadows(Array(90).fill(1 / 60))).toBe(false);
     expect(tooSlowForShadows(Array(90).fill(1 / 25))).toBe(true);
     expect(tooSlowForShadows([])).toBe(false);
+  });
+});
+
+describe('Home camera story', () => {
+  it('lands exactly on each shot and stays inside the story', () => {
+    SHOTS.forEach((shot, i) => expect(shotAt(i)).toMatchObject({ explode: shot.explode, yaw: shot.yaw }));
+    expect(shotAt(-3)).toEqual(shotAt(0));
+    expect(shotAt(99)).toEqual(shotAt(SHOTS.length - 1));
+  });
+  it('never jumps while scrolling', () => {
+    for (let p = 0; p < SHOTS.length - 1; p += 0.01) {
+      const a = shotAt(p);
+      const b = shotAt(p + 0.01);
+      expect(Math.abs(a.yaw - b.yaw)).toBeLessThan(0.08);
+      expect(Math.abs(a.explode - b.explode)).toBeLessThan(0.04);
+    }
+  });
+  it('is fully apart, with nothing pre-selected, where parts can be tapped', () => {
+    expect(SHOTS[EXPLORE]).toMatchObject({ explode: 1, focus: null });
   });
 });

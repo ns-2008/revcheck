@@ -14,14 +14,15 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import type { EnginePartId } from './engineParts';
 import { buildEngine, buildFloor, fitDistance, floorHeight, tooSlowForShadows } from './engineScene';
+import { shotAt } from './engineStory';
 
 /**
  * What the screen tells the scene. A ref, so gestures and scroll can update it
  * every frame without re-rendering React.
  */
 export interface EngineControls {
-  /** 0 = assembled, 1 = fully separated. */
-  explode: number;
+  /** Scroll position in screens; see engineStory.ts. */
+  progress: number;
   /** Drag rotation in radians. */
   yaw: number;
   pitch: number;
@@ -49,14 +50,15 @@ export interface EngineSceneProps {
 /** Narrow lens, like a product photograph. */
 export const ENGINE_CAMERA = { position: [0, 1.6, 9] as [number, number, number], fov: 30, near: 0.1, far: 60 };
 const SCALE = 0.95;
-const BASE_YAW = -0.6;
+/** On short or wide screens, frame the engine as if the screen were this shape, so it clears the text. */
+const WIDEST = 0.5;
 
 export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
   const get = useThree((s) => s.get);
   const engine = useMemo(() => buildEngine(), []);
   const floor = useMemo(() => buildFloor(), []);
   const key = useRef<DirectionalLight>(null);
-  const live = useRef({ angle: 0.5, explode: 0, yaw: 0, pitch: 0, frames: 0, ready: false });
+  const live = useRef({ angle: 0.5, progress: 0, explode: 0, yaw: 0, pitch: 0, time: 0, frames: 0, ready: false });
   const frameTimes = useRef<number[] | null>([]);
 
   useEffect(() => {
@@ -78,31 +80,31 @@ export function EngineScene({ controls, connect, onReady }: EngineSceneProps) {
     const dt = Math.min(delta, 0.1); // no jump after a pause
     const { damp } = MathUtils;
 
-    // damp() eases at the same rate on 60 Hz and 120 Hz screens.
+    // damp() eases at the same rate on 60 Hz and 120 Hz screens. With reduced
+    // motion the scene goes straight to its place instead of gliding.
+    const ease = (from: number, to: number, rate: number) => (c.speed > 0 ? damp(from, to, rate, dt) : to);
     s.angle = (s.angle + c.speed * dt) % (Math.PI * 2);
-    s.yaw = damp(s.yaw, c.yaw, 12, dt);
-    s.pitch = damp(s.pitch, c.pitch, 12, dt);
-    s.explode = damp(s.explode, c.explode, 6, dt);
-    const highlighting = engine.highlight(c.selected, dt);
+    s.progress = ease(s.progress, c.progress, 7);
+    s.yaw = ease(s.yaw, c.yaw, 12);
+    s.pitch = ease(s.pitch, c.pitch, 12);
+    if (s.ready && c.speed > 0) s.time += dt;
+
+    const shot = shotAt(s.progress);
+    s.explode = shot.explode;
+    const highlighting = engine.highlight(c.selected ?? shot.focus, dt);
+    const sway = Math.sin(s.time * 0.45) * 0.1; // never quite still, like a turntable
 
     engine.setPose(s);
-    engine.turn(BASE_YAW + s.yaw, s.pitch);
-    floor.setHeight(-0.55 + floorHeight(s.explode) * SCALE);
+    engine.turn(shot.yaw + s.yaw + sway, s.pitch);
+    floor.setHeight(-0.55 + floorHeight(shot.explode) * SCALE);
 
-    // Scroll moves the camera too: it pulls back as the engine comes apart.
     const camera = state.camera as PerspectiveCamera;
-    const near = fitDistance(2.15, 1.7, camera.fov, state.viewport.aspect);
-    const far = fitDistance(2.15, 3.9, camera.fov, state.viewport.aspect);
-    const distance = MathUtils.lerp(near, Math.max(near, far), s.explode);
-    camera.position.set(0, distance * MathUtils.lerp(0.24, 0.12, s.explode), distance * 0.98);
-    camera.lookAt(0, 0.12 * s.explode, 0);
+    const distance = fitDistance(shot.halfWidth, 0, camera.fov, Math.min(state.viewport.aspect, WIDEST));
+    camera.position.set(0, shot.lookY + distance * shot.tilt, distance * Math.sqrt(1 - shot.tilt * shot.tilt));
+    camera.lookAt(0, shot.lookY, 0);
 
     // With reduced motion nothing loops: keep drawing only until things settle.
-    const settling =
-      highlighting ||
-      Math.abs(s.yaw - c.yaw) > 0.001 ||
-      Math.abs(s.pitch - c.pitch) > 0.001 ||
-      Math.abs(s.explode - c.explode) > 0.001;
+    const settling = highlighting || Math.abs(s.progress - c.progress) > 0.001 || Math.abs(s.yaw - c.yaw) > 0.001;
     if (settling || !s.ready) state.invalidate();
 
     s.frames += 1;
@@ -169,7 +171,7 @@ function EngineLights({ keyLight }: { keyLight: RefObject<DirectionalLight | nul
         pmrem = new PMREMGenerator(gl);
         const target = pmrem.fromScene(room, 0.04);
         scene.environment = target.texture;
-        scene.environmentIntensity = 0.65;
+        scene.environmentIntensity = 0.95;
         return () => {
           scene.environment = null;
           target.dispose();
@@ -202,7 +204,7 @@ function EngineLights({ keyLight }: { keyLight: RefObject<DirectionalLight | nul
       <directionalLight
         ref={keyLight}
         position={[-2.2, 5, 5]}
-        intensity={2.1}
+        intensity={2.7}
         color="#f4f4f4"
         castShadow
         shadow-mapSize={[1024, 1024]}

@@ -12,21 +12,21 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | Typecheck (`tsc`) and lint | CLI | ✅ |
 | Unit tests (28): DSP on synthetic engine signals, kinematics, model-output rules, result labelling | `npm test` | ✅ |
 | All screens render in the black-and-white design at 375×812 | Web preview | ✅ |
-| Home parallax, 3D engine render/explode/drag | Web preview | ✅ |
+| Home story: five chapters, camera moves, buttons, four phone sizes from 320 to 430 wide | Headless browser | ✅ 2026-12-29 |
 | Demo samples recorded and labelled "(demo)" | Web preview | ✅ |
 | Credits screen lists every photo, author, licence and link | Web preview | ✅ |
 
-| Unit tests (56), including part picking, draw-call budget, lamp colour and location | `npm test` | ✅ 2026-12-29 |
-| 3D engine: tap, drag momentum, vertical swipe still scrolls, zero drawing off-screen and on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
+| Unit tests (59), including part picking, draw-call budget, lamp colour and location | `npm test` | ✅ 2026-12-29 |
+| 3D engine: tap, drag momentum, vertical swipe still scrolls, zero drawing on other tabs, Reduce Motion, no-WebGL fallback | Headless browser at 375×812, counting GPU draw calls | ✅ 2026-12-29 |
 | iOS and Android bundles compile with the new code | `expo export` | ✅ 2026-12-29 |
 
 ## Now — new work to check on iPhone in Expo Go (2026-12-29)
 
 | # | Check | Expected | Status |
 |---|---|---|---|
-| N1 | Home → scroll to the engine | Still image, then a soft fade into moving 3D. Parts separate as you scroll | ⬜ |
+| N1 | Open the app, then scroll Home slowly to the end | The 3D engine fills the screen at once. The camera moves through five chapters and the text eases in and out | ⬜ |
 | N2 | Drag sideways, let go | It keeps turning and slows down. Swiping up or down still scrolls the page | ⬜ |
-| N3 | Tap each part | It lights up, the others dim, and its name appears. Tap again to clear | ⬜ |
+| N3 | On "Tap a part", tap each part | It lights up, the others dim, and its name appears. Tap again to clear | ⬜ |
 | N4 | Metal looks like metal, not black | Reflections depend on the phone's GPU; there is a fallback | ⬜ |
 | N5 | Smoothness and heat after a minute; lock and unlock the phone on Home | No stutter, no crash, engine resumes | ⬜ |
 | N6 | Settings → Accessibility → Motion → Reduce Motion, reopen the app | Engine is still until dragged, tapped or scrolled | ⬜ |
@@ -41,7 +41,7 @@ a trained model, or real-world testing. Update the Status column as items are ch
 | # | Check | Notes | Status |
 |---|---|---|---|
 | 1 | App opens; black splash; dark status bar | New icon only shows in a dev build, not Expo Go | ⬜ |
-| 2 | Home parallax is smooth; reduce-motion respected | Settings → Accessibility → Motion | ⬜ |
+| 2 | Home scroll is smooth; reduce-motion respected | Settings → Accessibility → Motion | ⬜ |
 | 3 | 3D engine renders via expo-gl; drag rotates, vertical scroll still works | First native run of R3F/expo-gl; studio reflections use PMREM, which may be unsupported on some GL contexts (falls back to lights only) | ⬜ |
 | 4 | Engine sound: microphone permission prompt and denial path | | ⬜ |
 | 5 | Engine sound: live spectrum moves while recording | | ⬜ |
